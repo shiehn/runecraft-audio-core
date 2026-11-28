@@ -356,6 +356,10 @@ fn a_reaped_child_is_never_killed_and_a_dropped_one_is() {
     // The job is empty once its child is gone.
     // JOBOBJECT_BASIC_PROCESS_ID_LIST: the assigned count, the listed count, then one ULONG_PTR of room.
     let mut info = [0u32; 4];
+    // SAFETY: `job` is an owned duplicate of the child's job handle that lives to the end of this function, so the raw
+    // handle names an open job object for the whole call. `info` is a live, exclusively borrowed 16-byte buffer and
+    // the length passed is exactly its size, so the call writes inside it only (the list's two counts and room for one
+    // id on a 64-bit target); the return-length pointer may be null. Only the `u32` counts are read back.
     let ok = unsafe {
         windows_sys::Win32::System::JobObjects::QueryInformationJobObject(
             std::os::windows::io::AsRawHandle::as_raw_handle(&job) as _,
