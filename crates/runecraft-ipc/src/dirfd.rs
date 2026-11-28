@@ -527,7 +527,11 @@ mod tests {
 
     #[test]
     fn remove_contents_never_leaves_its_device() {
-        let d = std::env::temp_dir().join(format!("runecraft-ipc-rmtree-{}", std::process::id()));
+        // `open_dir_path_nofollow_any` refuses a link in ANY component, so the root must be the temp folder's real
+        // path: on macOS the default temp folder is under `/var`, a link to `/private/var`.
+        let d = std::fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("runecraft-ipc-rmtree-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("a/b")).unwrap();
         std::fs::write(d.join("a/b/f"), b"x").unwrap();
