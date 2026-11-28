@@ -38,7 +38,7 @@ pub use drainer::{
 };
 pub use json::{format_ts, utc_stamp};
 pub use rt::{RtLog, RtReader, RtRecord, rt_pair};
-pub use writer::{Caps, DiskRule, lab_dir, parse_salt};
+pub use writer::{Caps, DiskRule, lab_dir, parse_salt, resolve_current, resolve_previous};
 
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -468,7 +468,10 @@ static SALT: std::sync::OnceLock<[u8; 16]> = std::sync::OnceLock::new();
 pub(crate) fn salt() -> [u8; 16] {
     *SALT.get_or_init(|| {
         let mut b = [0u8; 16];
+        #[cfg(unix)]
         let _ = runecraft_ipc::process::unix::getentropy(&mut b);
+        #[cfg(windows)]
+        let _ = runecraft_ipc::process::windows::getentropy(&mut b);
         b
     })
 }

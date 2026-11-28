@@ -11,14 +11,34 @@
 
 use runecraft_rt::os;
 
+#[cfg(not(target_os = "linux"))]
 fn wired_count(addr: usize) -> u16 {
     os::vm_region_info(addr)
         .filter(|r| (r.start as usize) <= addr)
         .map_or(0, |r| r.user_wired_count)
 }
 
+/// Linux: 1 when the mapping holding `addr` has locked pages (`/proc/self/smaps`' `Locked:`; `mlock` splits the
+/// locked range into a mapping of its own), else 0.
+#[cfg(target_os = "linux")]
+fn wired_count(addr: usize) -> u16 {
+    let smaps = std::fs::read_to_string("/proc/self/smaps").expect("smaps");
+    let mut inside = false;
+    for line in smaps.lines() {
+        let head = line.split(' ').next().unwrap_or("");
+        if let Some((lo, hi)) = head.split_once('-')
+            && let (Ok(lo), Ok(hi)) = (usize::from_str_radix(lo, 16), usize::from_str_radix(hi, 16))
+        {
+            inside = lo <= addr && addr < hi;
+        } else if inside && let Some(kb) = line.strip_prefix("Locked:") {
+            let kb: u64 = kb.trim().trim_end_matches("kB").trim().parse().unwrap_or(0);
+            return u16::from(kb > 0);
+        }
+    }
+    0
+}
+
 #[inline(never)]
-#[cfg(not(target_os = "linux"))]
 fn deep(n: usize) -> u64 {
     let mut a = [0u8; 4096];
     a[n % 4096] = n as u8;
@@ -54,16 +74,18 @@ fn memory_wired_in_place_is_counted_read_back_and_unwired_on_drop() {
         total0 + 2 * page,
         "the process total includes ranges"
     );
-    // The VM map's wired count is read through `os::vm_region_info`, which is macOS's (`None` elsewhere): the
-    // read-back runs there; the counters above and below run on every OS.
-    let vm_map = cfg!(target_os = "macos");
+    // The VM map's wired count is read through `os::vm_region_info` on macOS and `/proc/self/smaps`' `Locked:` on
+    // Linux: the read-back runs there; the counters above and below run on every OS.
+    let vm_map = cfg!(any(target_os = "macos", target_os = "linux"));
     if vm_map {
         assert!(
             wired_count(p as usize) >= 1,
             "the VM map does not read the range wired"
         );
     } else {
-        eprintln!("wired_range: the VM map read-back is skipped: os::vm_region_info is macOS only");
+        eprintln!(
+            "wired_range: the VM map read-back is skipped: os::vm_region_info is not read on this OS"
+        );
     }
     drop(w);
     assert_eq!(os::wired_range_bytes(), r0);
@@ -98,14 +120,17 @@ fn memory_wired_in_place_is_counted_read_back_and_unwired_on_drop() {
     assert_eq!(os::wired_range_bytes(), r0, "the mapping's drop unwired it");
 
     // The stack: on a thread of its own, the top K wired, clamped to the stack; the high-water mark of a probe.
-    // The stack's bounds are read on macOS and Windows; on Linux `stack_bounds` is not implemented yet (see
-    // `the_stack_bounds_are_not_yet_read_on_linux`).
-    #[cfg(not(target_os = "linux"))]
     std::thread::Builder::new()
         .stack_size(1 << 20)
         .spawn(move || {
             let (top, size) = os::stack_bounds().expect("pthread stack bounds");
-            assert!(size >= 1 << 20, "{size}");
+            // Windows reports the stack less the 64 KiB it keeps above the reservation's bottom (the guard page and
+            // the stack-overflow guarantee region are never named), by design; elsewhere the whole stack.
+            #[cfg(windows)]
+            const KEEP: usize = 64 * 1024;
+            #[cfg(not(windows))]
+            const KEEP: usize = 0;
+            assert!(size + KEEP >= 1 << 20, "{size}");
             let w = os::wire_stack_top(64 * 1024).expect("mlock of the stack top");
             assert_eq!(w.len(), 64 * 1024);
             assert_eq!(
@@ -113,10 +138,13 @@ fn memory_wired_in_place_is_counted_read_back_and_unwired_on_drop() {
                 top & !(page - 1),
                 "the top K, ending at the stack's top"
             );
-            assert!(
-                wired_count(w.start_addr()) >= 1,
-                "the stack top is not read back wired"
-            );
+            // Read back where the VM map is read (macOS, Linux); see the Windows gap test below.
+            if vm_map {
+                assert!(
+                    wired_count(w.start_addr()) >= 1,
+                    "the stack top is not read back wired"
+                );
+            }
             drop(w);
             // Clamped: more than the stack asks for the stack less a page.
             let all = os::wire_stack_top(usize::MAX).expect("mlock of the whole stack");
@@ -148,14 +176,15 @@ fn memory_wired_in_place_is_counted_read_back_and_unwired_on_drop() {
     assert_eq!(os::wired_range_bytes(), r0, "every stack guard unwired");
 }
 
-/// The documented gap: Linux does not read a thread's stack bounds yet, so the stack wiring above is not run there.
-/// When the Linux reads land, this test must be updated (it then fails, by design).
-#[cfg(target_os = "linux")]
+/// The documented gap: Windows has no wired read-back yet (`os::vm_region_info` is None there), so the read-backs
+/// above are skipped on Windows. When the Windows body lands, this test fails, by design: then drop it and the gate.
+#[cfg(windows)]
 #[test]
-fn the_stack_bounds_are_not_yet_read_on_linux() {
-    assert_eq!(
-        os::stack_bounds(),
-        None,
-        "Linux reads stack bounds now: update this test and wired_range"
+fn the_wired_read_back_is_not_yet_read_on_windows() {
+    let page = os::page_size();
+    let v = vec![0u8; 2 * page];
+    assert!(
+        os::vm_region_info(v.as_ptr() as usize).is_none(),
+        "Windows reads the VM map now: update this test and wired_range"
     );
 }

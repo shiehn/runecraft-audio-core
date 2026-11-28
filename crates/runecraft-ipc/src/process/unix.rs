@@ -1,13 +1,18 @@
 //! The unix-only process calls of the floor: the spawn by descriptor and raw pid (for tests and tools that play a
-//! supervisor; the supervisors use the portable [`super::spawn_child`] / [`super::spawn_group`]), the raw-pid waits,
+//! supervisor; the supervisors use the portable [`spawn_child`] / [`spawn_group`]), the raw-pid waits,
 //! descriptor 3, `poll`, `setsid`, this process's own SIGKILL, and the file calls a diagnostic log needs (an advisory
 //! lock, entropy, a directory made through its opened parent, a non-following read, a contained `Library/Logs`).
 //!
 //! No call here signals another process: the raw `kill(2)` stays inside the crate, reached only through the owned
-//! handles ([`super::Child::kill`], [`super::GroupLeader::kill_group`], [`GroupLeaderExt::signal_group`]), which never
+//! handles ([`Child::kill`], [`GroupLeader::kill_group`], [`GroupLeaderExt::signal_group`]), which never
 //! signal a pid after its reap.
 //!
 //! SAFETY contract: the parent module's.
+//!
+//! [`spawn_child`]: crate::process::spawn_child
+//! [`spawn_group`]: crate::process::spawn_group
+//! [`Child::kill`]: crate::process::Child::kill
+//! [`GroupLeader::kill_group`]: crate::process::GroupLeader::kill_group
 
 use super::*;
 use crate::Error;

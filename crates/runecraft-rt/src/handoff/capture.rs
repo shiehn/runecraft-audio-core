@@ -16,7 +16,7 @@
 //! ([`CaptureProducer`], [`CaptureConsumer`]; `Send`, neither `Sync` nor `Clone`), so there is one producer and one
 //! consumer. Control holds the shared `Arc<CaptureShared>` for the epoch words and the gauges, which touch no slot.
 //!
-//! **The stamp ring** is the module's [`ring`](super::ring) of [`BlockStamp`]s (4,096 entries).
+//! **The stamp ring** is the module's [`ring`] of [`BlockStamp`]s (4,096 entries).
 //!
 //! **One block, both rings or neither.** [`CaptureProducer::begin`] checks the stamp ring's room **and** the frame
 //! ring's room before it hands out a [`BlockWriter`]; nothing is published until [`BlockWriter::commit`], which

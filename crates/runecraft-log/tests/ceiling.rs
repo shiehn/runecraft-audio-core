@@ -1,6 +1,8 @@
 //! At the file's hard ceiling (a rotation that cannot open its file), the drops are coalesced:
 //! one `log.dropped` per source at once, the rest summed to the end; the loss records themselves are not counted
 //! again, so the log never loops on its own loss (and stderr gets no 20/s stream).
+// A folder derived from a home (lab_dir): explicit folders only on Windows until its guard is ruled.
+#![cfg(unix)]
 use runecraft_log::{Config, Level, log};
 #[path = "common/example_vocab.rs"]
 mod example_vocab;

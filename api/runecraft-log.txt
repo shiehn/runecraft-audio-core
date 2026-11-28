@@ -214,6 +214,8 @@ pub fn runecraft_log::open_file() -> core::result::Result<runecraft_log::drainer
 pub fn runecraft_log::parse_levels(v: &runecraft_contracts::log::Vocab, spec: &str, base: u64) -> core::result::Result<u64, runecraft_log::Error>
 pub fn runecraft_log::parse_salt(s: &str) -> core::option::Option<[u8; 16]>
 pub fn runecraft_log::record_count_for_tests() -> u64
+pub fn runecraft_log::resolve_current(folder: &std::path::Path, comp: &str) -> core::option::Option<alloc::string::String>
+pub fn runecraft_log::resolve_previous(folder: &std::path::Path, comp: &str) -> core::option::Option<alloc::string::String>
 pub fn runecraft_log::rt_pair(events: &'static [runecraft_contracts::log::Event], thread: &'static str, capacity: usize) -> (runecraft_log::rt::RtLog, runecraft_log::rt::RtReader)
 pub fn runecraft_log::salt_hex() -> alloc::string::String
 pub fn runecraft_log::set_child_log_dir(dir: std::path::PathBuf) -> bool
@@ -269,6 +271,8 @@ pub use runecraft_log::note_child_log_set = drainer::note_child_log_set
 pub use runecraft_log::open_file = drainer::open_file
 pub use runecraft_log::parse_salt = writer::parse_salt
 pub use runecraft_log::record_count_for_tests = drainer::record_count_for_tests
+pub use runecraft_log::resolve_current = writer::resolve_current
+pub use runecraft_log::resolve_previous = writer::resolve_previous
 pub use runecraft_log::rt_pair = rt::rt_pair
 pub use runecraft_log::set_child_log_dir = drainer::set_child_log_dir
 pub use runecraft_log::set_levels = drainer::set_levels

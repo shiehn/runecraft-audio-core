@@ -3,7 +3,7 @@
 //!
 //! - [`bridge`]: unlinked shared-memory regions and the child page, the doorbell, the waits, the mach channel (route
 //!   B's registered port, route A's bootstrap name, port messages); the spawn and its registration window are
-//!   [`process::spawn_child`] (and [`process::macos::spawn_child_registering`]).
+//!   [`process::spawn_child`] (and, on macOS, `process::macos::spawn_child_registering`).
 //! - [`process`]: the parent watch and signals, a child's spawn and exit, a scan child's process group and its kill,
 //!   process listings, `poll`, descriptor 3 of a supervised child.
 //! - [`channel`]: the control channel to a spawned child, as split halves bound after the spawn, with the objects a
@@ -12,7 +12,7 @@
 //! - [`instance`]: the random instance id a region header and a chain load carry.
 //! - [`dirfd`]: operations relative to a held folder descriptor (list, stat, unlink, symlink, rename, readlink, open,
 //!   mkdir, `fstatfs`), so a log or a store walks no path after it opened its folder.
-//! - [`digest`] (macOS): SHA-256 through CommonCrypto.
+//! - `digest` (macOS only): SHA-256 through CommonCrypto.
 //! - [`process::unix`] holds the unix-only calls: the spawn by descriptor, the raw-pid waits, descriptor 3, and the
 //!   file calls a log needs (`flock`, `getentropy`, `mkdirat`, the `Library/Logs` folder walk `resolve_dir`).
 //! - [`Error`]: the crate's refusal with a reason (a folder refused, an OS call's errno).
@@ -25,7 +25,7 @@
 
 // Per-OS bodies: every function has a macOS body and a Linux body (`cfg(target_os = "macos")` /
 // `cfg(target_os = "linux")`, never "not macOS"); any other target fails here, loudly, before a silent stub compiles.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 compile_error!("runecraft-ipc: no implementation for this target (macOS and Linux bodies only)");
 
 #[cfg(not(loom))]
@@ -34,10 +34,19 @@ pub mod channel;
 // SHA-256 through CommonCrypto: macOS only by design (other targets hash with the portable `sha2` in their callers).
 #[cfg(target_os = "macos")]
 pub mod digest;
+#[cfg(unix)]
+pub mod dirfd;
+/// The folder-relative file calls on Windows (`NtCreateFile` relative to a held folder; pointer files for links).
+#[cfg(windows)]
+#[path = "dirfd/windows.rs"]
 pub mod dirfd;
 pub mod instance;
 pub mod process;
+#[cfg(unix)]
 pub mod uds;
+// The helpers the Windows bodies share (handles owned at once, the last error, deadlines, the random source).
+#[cfg(windows)]
+mod win;
 
 /// The crate's refusal with a reason, for the calls that are neither a raw `io::Error` nor a typed refusal of their own
 /// ([`process::GroupKillError`], [`bridge::TooManyWaiters`], [`bridge::WakeError`]).

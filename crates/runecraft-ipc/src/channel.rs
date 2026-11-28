@@ -16,10 +16,14 @@
 //! partial one. The macOS bodies are today's: the socket pair, `try_clone`, `sendmsg` / `recvmsg` with one
 //! descriptor per frame, `write_all` of the rest.
 
+#[cfg(unix)]
 use std::io::{self, Write};
+#[cfg(unix)]
 use std::os::fd::{AsFd, OwnedFd};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 
+#[cfg(unix)]
 /// The most objects one received message may carry ([`crate::uds::MAX_FDS`]).
 pub const MAX_OBJECTS: usize = crate::uds::MAX_FDS;
 
@@ -32,6 +36,7 @@ pub enum Access {
     ReadWrite,
 }
 
+#[cfg(unix)]
 /// An owned OS object given to the peer with a frame (a region, a page), with its access.
 #[derive(Debug)]
 pub struct Transferable {
@@ -39,6 +44,7 @@ pub struct Transferable {
     access: Access,
 }
 
+#[cfg(unix)]
 impl Transferable {
     /// Its access.
     pub fn access(&self) -> Access {
@@ -46,12 +52,14 @@ impl Transferable {
     }
 }
 
+#[cfg(unix)]
 /// A channel pair: the parent's end and the end the spawn hands the child.
 pub fn channel_pair() -> io::Result<(ParentEnd, ChildEnd)> {
     let (ours, theirs) = UnixStream::pair()?;
     Ok((ParentEnd { sock: ours }, ChildEnd { sock: theirs }))
 }
 
+#[cfg(unix)]
 /// The child's end, before the spawn: what the spawn hands the child (its descriptor 3). Dropped (closed) in the
 /// parent once the child has it.
 #[derive(Debug)]
@@ -59,6 +67,7 @@ pub struct ChildEnd {
     sock: UnixStream,
 }
 
+#[cfg(unix)]
 /// The parent's end, before it is bound to a child.
 #[derive(Debug)]
 pub struct ParentEnd {
@@ -67,7 +76,9 @@ pub struct ParentEnd {
 
 /// The Windows bodies (the Windows port's file; not built until it is written).
 #[cfg(windows)]
-mod windows;
+pub mod windows;
+#[cfg(windows)]
+pub use windows::{ChanRx, ChanTx, ChildEnd, MAX_OBJECTS, ParentEnd, Transferable, channel_pair};
 
 /// How a [`ChanRx::recv`] ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,6 +91,7 @@ pub enum RecvStatus {
     TimedOut,
 }
 
+#[cfg(unix)]
 impl ParentEnd {
     /// A send before the bind: bytes only. Objects are refused (`InvalidInput`): a channel carries objects only to the
     /// child it is bound to.
@@ -112,6 +124,7 @@ impl ParentEnd {
     }
 }
 
+#[cfg(unix)]
 /// The send half of a bound channel.
 #[derive(Debug)]
 pub struct ChanTx {
@@ -120,6 +133,7 @@ pub struct ChanTx {
     peer: u32,
 }
 
+#[cfg(unix)]
 impl ChanTx {
     /// Send `bytes` (whole frames) with `objs` attached to their first byte, by `deadline` (an `Instant`). At most one
     /// object today; more than one is `Unsupported`, more than [`MAX_OBJECTS`] `InvalidInput`, both before anything is
@@ -197,12 +211,14 @@ impl ChanTx {
     }
 }
 
+#[cfg(unix)]
 /// The receive half of a bound channel.
 #[derive(Debug)]
 pub struct ChanRx {
     sock: UnixStream,
 }
 
+#[cfg(unix)]
 impl ChanRx {
     /// Receive into `buf`, collecting the objects that arrive into `objs`, until `deadline` (`None`: block, the
     /// readers' way, with no extra syscall). A truncated control message is `InvalidData` (the objects it lost are
@@ -314,6 +330,7 @@ pub mod unix {
     }
 }
 
+#[cfg(unix)]
 #[cfg(test)]
 mod tests {
     use super::unix::{ChildEndExt, TransferableExt};

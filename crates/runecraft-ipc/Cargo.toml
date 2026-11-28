@@ -10,6 +10,29 @@ publish.workspace = true
 runecraft-rt.workspace = true
 libc.workspace = true
 
+# The Windows bodies (`win.rs`, `bridge/windows.rs`, `channel/windows.rs`, `process/windows.rs`); target-gated, so no
+# macOS or Linux build sees it.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Wdk_Foundation",
+    "Wdk_Storage_FileSystem",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_JobObjects",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }
+
 [features]
 # The signal ledger (`process::signals_after_reap`, `kills_refused_after_reap`): which pids a `Child` reaped and every
 # kill(2) sent to one afterwards. Tests only (a dev-dependency turns it on); never in a shipped binary.
@@ -20,6 +43,10 @@ test-peer = []
 
 [dev-dependencies]
 runecraft-rt = { workspace = true, features = ["lab-death"] }
+
+# tests/loom_fanout.rs: the Windows FanOut protocol under loom (only with RUSTFLAGS="--cfg loom").
+[target.'cfg(loom)'.dev-dependencies]
+loom = "0.7"
 
 # The mutation checks of this crate (RUSTFLAGS="--cfg <mutant>" in a separate target dir; never in a normal build):
 # src/process.rs: mutant_group_unrefused makes `group_target` pass a group id <= 1, so
@@ -36,7 +63,7 @@ runecraft-rt = { workspace = true, features = ["lab-death"] }
 # (drop neither kills nor reaps) fails `a_dropped_unreaped_child_is_killed_and_reaped`; mutant_reap_miss_returns (a
 # waitid/waitpid mismatch returned at once, not waited again) fails `a_reap_that_misses_waits_again_and_is_bounded`.
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)", "cfg(mutant_wait_failed_ignored)", "cfg(mutant_hub_set_group_unbounded)", "cfg(mutant_group_unrefused)", "cfg(mutant_entry_parent_launchd_alive)", "cfg(mutant_channel_unbound_objects)", "cfg(mutant_channel_unpoisoned)", "cfg(mutant_channel_objects_unbounded)", "cfg(mutant_child_reaped_ignored)", "cfg(mutant_child_reap_outside_lock)", "cfg(mutant_child_drop_no_kill)", "cfg(mutant_reap_miss_returns)", "cfg(mutant_killed_any_sigkill)", "cfg(mutant_mapping_len_unchecked)", "cfg(mutant_waker_wakes_one)", "cfg(mutant_endpoint_unbounded)", "cfg(mutant_send_deadline_ignored)", "cfg(mutant_recv_deadline_ignored)", "cfg(mutant_kill_group_not_sigkill)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)", "cfg(mutant_wait_failed_ignored)", "cfg(mutant_hub_set_group_unbounded)", "cfg(mutant_hub_set_header_unchecked)", "cfg(mutant_group_unrefused)", "cfg(mutant_entry_parent_launchd_alive)", "cfg(mutant_channel_unbound_objects)", "cfg(mutant_channel_unpoisoned)", "cfg(mutant_channel_objects_unbounded)", "cfg(mutant_child_reaped_ignored)", "cfg(mutant_child_reap_outside_lock)", "cfg(mutant_child_drop_no_kill)", "cfg(mutant_reap_miss_returns)", "cfg(mutant_killed_any_sigkill)", "cfg(mutant_mapping_len_unchecked)", "cfg(mutant_waker_wakes_one)", "cfg(mutant_endpoint_unbounded)", "cfg(mutant_send_deadline_ignored)", "cfg(mutant_recv_deadline_ignored)", "cfg(mutant_kill_group_not_sigkill)", "cfg(mutant_proc_read_unbounded)", "cfg(mutant_proc_stat_first_paren)", "cfg(mutant_adoption_leader_ignored)", "cfg(mutant_entry_parent_adoption_ignored)", "cfg(mutant_record_count_unchecked)", "cfg(mutant_record_padding_unchecked)", "cfg(mutant_record_bound_unchecked)", "cfg(mutant_child_objects_accepted)", "cfg(mutant_null_cancel)", "cfg(mutant_peer_pid_unchecked)", "cfg(mutant_spawn_outside_job)", "cfg(mutant_ping_waits)", "cfg(mutant_endpoint_null_event)", "cfg(mutant_killed_any_exit)", "cfg(mutant_no_drain)", "cfg(mutant_spawn_leaks_job)", "cfg(mutant_stderr_blocks)", "cfg(mutant_stale_profile_adopted)", "cfg(mutant_sandbox_root_unchecked)", "cfg(mutant_sandbox_grant_all_packages)", "cfg(mutant_sweep_skipped)", "cfg(mutant_sandbox_capability)", "cfg(mutant_dirfd_follows_links)", "cfg(mutant_rename_excl_replaces)", "cfg(mutant_pointer_unvalidated)", "cfg(mutant_flock_always_free)", "cfg(mutant_fanout_semaphore)", "cfg(mutant_fanout_check_first)"] }
 
 # The differential test of `digest` against the portable backend.
 [target.'cfg(target_os = "macos")'.dev-dependencies]

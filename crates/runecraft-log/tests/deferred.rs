@@ -1,6 +1,8 @@
 //! Before `open_file` the folder is untouched (no file, the links and the old files as
 //! they were); the records made before the open follow `session.start`; `EXAMPLE_LOG_SALT` is the salt in effect, and
 //! the children get it and the levels.
+// unix links and descriptors throughout; the Windows log is tested in tests/windows_log.rs.
+#![cfg(unix)]
 use runecraft_log::{Config, Level, log};
 #[path = "common/example_vocab.rs"]
 mod example_vocab;

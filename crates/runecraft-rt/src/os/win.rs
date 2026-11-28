@@ -541,3 +541,37 @@ pub(super) fn promote(class: ThreadClass) -> Result<(Granted, Revert), Option<i3
         ),
     }
 }
+
+/// The process-wide error mode of the floor: no critical-error box, no fault box, no open-file box. A load that
+/// fails (a bad image, a missing DLL) then returns its error instead of blocking on a dialog nobody answers. Set
+/// once at start-up by the host and as a child's first call; a spawned child inherits it (the spawn never passes
+/// `CREATE_DEFAULT_ERROR_MODE`). Returns the mode now in force (which `GetErrorMode` reads back).
+pub fn set_error_mode() -> u32 {
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        GetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SEM_NOOPENFILEERRORBOX,
+        SetErrorMode,
+    };
+    // The mutation check (never in a normal build): the mode is not set, so a refused load blocks on its dialog.
+    // `the_error_mode_is_set_and_read_back` must fail.
+    if !cfg!(mutant_error_mode_unset) {
+        // SAFETY: SetErrorMode has no memory preconditions.
+        unsafe {
+            SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX)
+        };
+    }
+    // SAFETY: no preconditions.
+    unsafe { GetErrorMode() }
+}
+
+#[cfg(test)]
+mod error_mode_tests {
+    /// The floor's error mode is the three flags, set and read back. `--cfg mutant_error_mode_unset` must fail this.
+    #[test]
+    fn the_error_mode_is_set_and_read_back() {
+        use windows_sys::Win32::System::Diagnostics::Debug::{
+            SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SEM_NOOPENFILEERRORBOX,
+        };
+        let want = SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX;
+        assert_eq!(super::set_error_mode() & want, want);
+    }
+}

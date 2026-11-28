@@ -13,8 +13,15 @@ use crate::clock::ns_to_ticks;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+/// The Linux bodies of the memory queries (`/proc`, pressure-stall information).
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(windows)]
 mod win;
+/// The process-wide error mode (Windows): no system error dialog ever blocks a failed load. Called once at start-up by
+/// the host and as a child's first call.
+#[cfg(windows)]
+pub use win::set_error_mode;
 
 // The codes an error carries when the OS gave none: errno values on unix, Win32 codes on Windows.
 #[cfg(unix)]
@@ -95,10 +102,13 @@ pub fn physical_memory() -> Option<u64> {
 }
 
 /// The kernel's memory-pressure level: macOS `kern.memorystatus_vm_pressure_level`, read
-/// without privileges; 1 normal, 2 warn, 4 critical (the `DISPATCH_MEMORYPRESSURE_*` values; the encoding is xnu's,
-/// [U]). The value is returned raw: the caller maps it, and treats None or an unknown value as normal, counted.
+/// without privileges; 1 normal, 2 warn, 4 critical (the `DISPATCH_MEMORYPRESSURE_*` values; the encoding is
+/// xnu's). The value is returned raw: the caller maps it, and treats None or an unknown value as normal, counted.
 /// `os_proc_available_memory` is not an option: it is `API_UNAVAILABLE(macos)` in the SDK's `os/proc.h`.
-/// Always None on other targets (Windows offers only a low / high notification, not these levels).
+/// On Linux, the pressure-stall information (`/proc/pressure/memory`) in the same encoding: CRITICAL when every
+/// non-idle task stalled on memory for 10% of the last 10 s (`full avg10`), WARN when one did (`some avg10`), else
+/// normal; None on a kernel without it. Always None on Windows (it offers only a low / high notification, not these
+/// levels).
 pub fn memory_pressure_level() -> Option<u32> {
     #[cfg(target_os = "macos")]
     {
@@ -116,7 +126,11 @@ pub fn memory_pressure_level() -> Option<u32> {
         };
         (rc == 0 && len == std::mem::size_of::<libc::c_int>()).then_some(v as u32)
     }
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::memory_pressure_level()
+    }
+    #[cfg(windows)]
     {
         None
     }
@@ -170,9 +184,7 @@ pub fn process_memory() -> Option<ProcessMemory> {
     }
     #[cfg(target_os = "linux")]
     {
-        let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
-        let pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
-        let resident = pages * page_size() as u64;
+        let resident = linux::resident_bytes("/proc/self/statm", page_size() as u64)?;
         Some(ProcessMemory {
             resident,
             footprint: resident,
@@ -200,8 +212,9 @@ pub fn page_size() -> usize {
 }
 
 /// Another process's resident size (for a render set's RAM admission: the live plugin-host child's RSS). macOS
-/// `proc_pid_rusage(pid, RUSAGE_INFO_V2)`; None when it fails (no such pid, or one this user may not read) and on
-/// Linux. Windows: the working set, through `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`.
+/// `proc_pid_rusage(pid, RUSAGE_INFO_V2)`; None when it fails (no such pid, or one this user may not read). Linux:
+/// `/proc/<pid>/statm`'s resident pages (`footprint` equals `resident`, `wired` is 0). Windows: the working set,
+/// through `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`.
 pub fn process_memory_of(pid: u32) -> Option<ProcessMemory> {
     #[cfg(target_os = "macos")]
     {
@@ -225,8 +238,12 @@ pub fn process_memory_of(pid: u32) -> Option<ProcessMemory> {
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = pid;
-        None
+        let resident = linux::resident_bytes(&linux::statm_path(pid)?, page_size() as u64)?;
+        Some(ProcessMemory {
+            resident,
+            footprint: resident,
+            wired: 0,
+        })
     }
     #[cfg(windows)]
     {
@@ -241,7 +258,8 @@ pub fn process_memory_of(pid: u32) -> Option<ProcessMemory> {
 /// samples in use) are never counted: evicting them means page faults on the audio thread. Inactive pages are the
 /// kernel's next to reclaim (file-backed dropped, anonymous compressed) without touching active ones. The speculative
 /// queue is separate from the inactive one, so nothing is counted twice. The kernel's memory-pressure level
-/// ([`memory_pressure_level`]) is the second gate (the caller's). None when the query fails, and on Linux. Windows:
+/// ([`memory_pressure_level`]) is the second gate (the caller's). None when the query fails. Linux: `/proc/meminfo`'s
+/// `MemAvailable` (the kernel's estimate of what it can give without swapping: free plus reclaimable). Windows:
 /// `GlobalMemoryStatusEx.ullAvailPhys` (the free, zeroed and standby lists).
 pub fn available_memory() -> Option<u64> {
     #[cfg(target_os = "macos")]
@@ -289,7 +307,7 @@ pub fn available_memory() -> Option<u64> {
     }
     #[cfg(target_os = "linux")]
     {
-        None
+        linux::available_memory()
     }
     #[cfg(windows)]
     {
@@ -1063,8 +1081,9 @@ pub unsafe fn wire_range(addr: *const u8, len: usize) -> Result<WiredRange, Lock
 }
 
 /// The calling thread's stack: its top (the highest address, where it starts) and its size in bytes
-/// (`pthread_get_stackaddr_np` / `pthread_get_stacksize_np`; reads of the pthread struct). None on Linux or when either
-/// is 0. Windows: `GetCurrentThreadStackLimits`, the size counted down to 64 KiB above the reservation's bottom (its
+/// (`pthread_get_stackaddr_np` / `pthread_get_stacksize_np`; reads of the pthread struct). None when either is 0.
+/// Linux: `pthread_getattr_np` + `pthread_attr_getstack` (the guard page not counted), checked: a zero or implausible
+/// address or size is None. Windows: `GetCurrentThreadStackLimits`, the size counted down to 64 KiB above the reservation's bottom (its
 /// guard page and the stack-overflow guarantee region are never named); a Windows stack is committed lazily, so
 /// [`wire_stack_top`] and [`stack_high_water`] commit the pages they name first, from the top down.
 pub fn stack_bounds() -> Option<(usize, usize)> {
@@ -1082,7 +1101,7 @@ pub fn stack_bounds() -> Option<(usize, usize)> {
     }
     #[cfg(target_os = "linux")]
     {
-        None
+        linux::stack_bounds()
     }
     #[cfg(windows)]
     {

@@ -2,6 +2,8 @@
 //! a flush asked on a thread with that name returns at once without flushing (the drainer can never
 //! wait for itself), and one asked on any other thread flushes. The flush interval is a minute, so nothing else
 //! flushes in between. The mutant `--cfg mutant_drainer_thread_literal` (a literal name) must fail it.
+// A folder derived from a home (lab_dir): explicit folders only on Windows until its guard is ruled.
+#![cfg(unix)]
 #[path = "common/example_vocab.rs"]
 mod example_vocab;
 

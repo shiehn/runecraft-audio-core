@@ -723,7 +723,7 @@ impl<T: Send> Consumer<T> {
 
 impl<T> Drop for Consumer<T> {
     /// A [`Drain`] that was leaked (`mem::forget`, safe Rust) never stored its `head`: the entries it moved out would
-    /// still look published to [`RingShared`]'s drop, which would drop them a second time. The consumer's own drop
+    /// still look published to `RingShared`'s drop, which would drop them a second time. The consumer's own drop
     /// stores the local `head` first, so the ring's drop sees exactly the entries never read.
     fn drop(&mut self) {
         self.shared.head.store(self.head, Ordering::Release);

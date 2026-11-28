@@ -1,5 +1,5 @@
 //! The host clock: `mach_absolute_time` ticks, the `mach_timebase_info` timebase and the two
-//! conversions. Its own module, outside the `cfg(not(loom))` gates of [`crate::bridge`] and [`crate::shm`] (which
+//! conversions. Its own module, outside the `cfg(not(loom))` gates of `bridge` and `shm` (which
 //! re-export these names, so their callers are unchanged): a crate that only reads the clock (the log crate's records) must
 //! build under `--cfg loom` too, because the loom models of the crates above it (the region
 //! exchange, the handover) link it. Nothing here is loom-typed: the clock is not model-checked, and the two

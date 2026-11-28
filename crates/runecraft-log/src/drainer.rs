@@ -19,7 +19,10 @@
 use crate::rt::{RtReader, RtRecord};
 use crate::writer::{Caps, DiskRule, Writer};
 use crate::{Area, Level, Record, Value, Vocab};
+#[cfg(windows)]
+use runecraft_ipc::dirfd::os::{AsFd, BorrowedFd, OwnedFd};
 use std::ffi::OsString;
+#[cfg(unix)]
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -486,7 +489,7 @@ pub fn set_levels(word: u64, expires: Option<Duration>) {
     );
 }
 
-/// One consistent read of the level state (under [`LEVEL_LOCK`]), for a bridge supervisor forwarding it.
+/// One consistent read of the level state (under `LEVEL_LOCK`), for a bridge supervisor forwarding it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LevelState {

@@ -2,6 +2,29 @@
 
 Runecraft is pre-1.0: a minor release may change the public API. Each such change is listed here.
 
+## 0.3.0
+
+### Added
+
+- Linux bodies (no public API change): `runecraft_rt::os::process_memory_of`, `available_memory` and
+  `memory_pressure_level` read `/proc/<pid>/statm`, `/proc/meminfo` and the pressure-stall information
+  (`/proc/pressure/memory`), each file read bounded and parsed strictly (they were None on Linux); the x86_64 FTZ/DAZ
+  scope (`runecraft_rt::fpu`) covers x86_64 Linux as it does Windows; `runecraft-ipc`'s process queries and the
+  entry-parent adoption rule have Linux bodies; `runecraft_rt::os::stack_bounds` reads a thread's stack on Linux
+  (a checked `pthread_getattr_np`), so `wire_stack_top` and `stack_high_water` work there.
+- Windows bodies of the floor (`runecraft-ipc`: the shared region, the doorbells, the control channel, the child in
+  its job and the sandboxed child, the folder-relative file calls; `runecraft-rt`: the process error mode;
+  `runecraft-log`: a log in an explicit folder). Windows-only items appear on Windows only.
+- `runecraft_log::resolve_current` and `resolve_previous`: the file a log folder's `current` / `previous` names (a
+  link on unix, a pointer file on Windows), read the same way on every OS.
+
+### Fixed
+
+- `runecraft-ipc`: the wired-range test expected a mapping of 5 OS pages; a mapping is rounded up to the bridge's
+  16 KiB page, which differs on Linux (4 KiB pages). It now runs whole on Linux too (the wired read-back from
+  `/proc/self/smaps`); on Windows the wired read-back is skipped (no body yet: a test asserts the gap) and the
+  stack size allows the 64 KiB Windows keeps above the reservation's bottom. Test only.
+
 ## 0.2.0
 
 ### Changed (breaking)

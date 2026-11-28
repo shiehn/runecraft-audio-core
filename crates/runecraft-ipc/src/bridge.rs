@@ -1,7 +1,7 @@
 //! The plugin-host child bridge's FFI surface: the unlinked shm regions and the child page, the
 //! doorbell (`os_sync_wake_by_address_all`), the supervisor's and the child's waits, the time-constraint policy of a
 //! chain thread, and the mach channel (route B's registered port, route A's bootstrap name, port messages).
-//! The spawn itself, with its registration window, is [`crate::process::spawn_stdio_only`].
+//! The spawn itself, with its registration window, is `process::spawn_stdio_only`.
 //!
 //! # SAFETY contract of this module
 //!
@@ -19,7 +19,7 @@
 //!   on non-atomic memory. **Every value read is untrusted**: the accessors return raw integers that the caller
 //!   clamps (summoner-rt's region views do).
 //!
-//! **Doorbell and waits.** [`ring`] is the callback's only syscall (N1): `os_sync_wake_by_address_all(addr, 8,
+//! **Doorbell and waits.** `ring` is the callback's only syscall (N1): `os_sync_wake_by_address_all(addr, 8,
 //! SHARED)` on a borrowed `&AtomicU64` (8-aligned by type, live for the call by the borrow). It allocates nothing in
 //! user space and never panics; `ENOENT` (no waiter) is success. The waits and the single wake ([`sync`]) block or
 //! wake a peer and are for the supervisor, the render worker and the child; the realtime code may not name them (the
@@ -36,9 +36,13 @@
 //! and the mach channel reports `Unsupported`.
 
 use std::io;
+#[cfg(unix)]
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 use std::ptr::NonNull;
+// (`Ordering` is the unix bodies' and the tests'.)
+#[cfg_attr(windows, allow(unused_imports))]
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+#[cfg(unix)]
 use std::time::Duration;
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -48,6 +52,7 @@ use std::time::Duration;
 /// The page the bridge rounds regions to (16 KiB, the arm64 page).
 pub const PAGE: usize = 16 * 1024;
 
+#[cfg(unix)]
 static NEXT_NAME: AtomicU32 = AtomicU32::new(0);
 
 /// A shared mapping of an unlinked shm object (a chain region or the child page).
@@ -70,11 +75,13 @@ impl std::fmt::Debug for Mapping {
     }
 }
 
+#[cfg(unix)]
 fn set_cloexec(fd: BorrowedFd<'_>) {
     // SAFETY: fd is open for the call; F_SETFD takes an int flag.
     unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) };
 }
 
+#[cfg(unix)]
 fn map_fd(fd: BorrowedFd<'_>, len: usize) -> io::Result<NonNull<u8>> {
     // SAFETY: a fresh shared RW mapping of `len` bytes of an open descriptor at offset 0; the kernel picks the address,
     // so nothing existing is replaced.
@@ -99,6 +106,7 @@ impl Mapping {
     /// `ftruncate` to `len` (rounded up to [`PAGE`]), `mmap`. Returns the mapping (zero-filled) and the object that
     /// travels to the child: on unix the close-on-exec descriptor, given read-write, that rides
     /// `SCM_RIGHTS` exactly as before.
+    #[cfg(unix)]
     pub fn create(len: usize) -> io::Result<(Mapping, crate::channel::Transferable)> {
         let (m, fd) = Mapping::create_fd(len)?;
         Ok((
@@ -110,12 +118,14 @@ impl Mapping {
     /// The peer side: map a received object of at least `len` bytes (the length the caller's geometry
     /// gives), which this consumes. On unix: [`unix::MappingExt::from_fd`]'s `fstat` length check and `mmap`; the descriptor
     /// closes once mapped (a shared mapping outlives it).
+    #[cfg(unix)]
     pub fn from_transferable(t: crate::channel::Transferable, len: usize) -> io::Result<Mapping> {
         let fd = crate::channel::unix::TransferableExt::into_fd(t);
         Mapping::from_fd_unix(fd.as_fd(), len)
     }
 
     /// [`Mapping::create`]'s unix body: the mapping and its raw descriptor.
+    #[cfg(unix)]
     fn create_fd(len: usize) -> io::Result<(Mapping, OwnedFd)> {
         let len = len.max(1).div_ceil(PAGE) * PAGE;
         let pid = std::process::id();
@@ -180,6 +190,7 @@ impl Mapping {
 
     /// The child side by descriptor (the unix body of [`Mapping::from_transferable`], public as
     /// [`unix::MappingExt::from_fd`]): map a received descriptor of at least `len` bytes.
+    #[cfg(unix)]
     fn from_fd_unix(fd: BorrowedFd<'_>, len: usize) -> io::Result<Mapping> {
         // SAFETY: an all-zero stat is a valid out-parameter.
         let mut st: libc::stat = unsafe { std::mem::zeroed() };
@@ -273,6 +284,7 @@ impl Mapping {
     }
 }
 
+#[cfg(unix)]
 impl Drop for Mapping {
     fn drop(&mut self) {
         // unwire first, while the range is still this mapping's.
@@ -326,6 +338,7 @@ mod os_sync {
 
 #[cfg(target_os = "macos")]
 #[inline]
+#[cfg(unix)]
 fn errno() -> i32 {
     io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
@@ -333,6 +346,7 @@ fn errno() -> i32 {
 /// The doorbell: wake every waiter on `word` (one ring group's hub). `Ok` when it woke someone or there was no
 /// waiter (`ENOENT`); `Err(errno)` otherwise (the caller counts it). No allocation, no panic.
 #[inline]
+#[cfg(unix)]
 pub(crate) fn ring(word: &AtomicU64) -> Result<(), i32> {
     #[cfg(target_os = "macos")]
     {
@@ -357,6 +371,7 @@ pub(crate) fn ring(word: &AtomicU64) -> Result<(), i32> {
 
 /// The waits and the single wake: supervisor, render worker and child only, never the callback.
 pub mod sync {
+    #[cfg_attr(windows, allow(unused_imports))]
     use super::*;
 
     /// How a wait ended.
@@ -375,7 +390,7 @@ pub mod sync {
     }
 
     /// A wait that failed at the OS level: the errno of the wait call. `Copy` and allocation-free, as
-    /// [`WakeError`](super::WakeError).
+    /// [`WakeError`].
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub struct WaitError(pub(crate) i32);
 
@@ -409,6 +424,7 @@ pub mod sync {
     }
 
     /// Wake one waiter on `word` (a parked chain's `seq`, a render set's `seq` or `ack`).
+    #[cfg(unix)]
     pub(crate) fn wake_one(word: &AtomicU64) -> Result<(), i32> {
         #[cfg(target_os = "macos")]
         {
@@ -431,6 +447,7 @@ pub mod sync {
 
     /// Block while `word == expected` (returns at once if it already differs). Spurious returns are possible; the
     /// caller re-checks its condition.
+    #[cfg(unix)]
     pub(crate) fn wait(word: &AtomicU64, expected: u64) -> Waited {
         #[cfg(target_os = "macos")]
         {
@@ -467,6 +484,7 @@ pub mod sync {
     }
 
     /// As [`wait`], at most `timeout` (rounded up to 1 µs).
+    #[cfg(unix)]
     pub(crate) fn wait_timeout(word: &AtomicU64, expected: u64, timeout: Duration) -> Waited {
         #[cfg(target_os = "macos")]
         {
@@ -504,15 +522,20 @@ pub mod sync {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DoorbellKind {
-    /// `os_sync_wake_by_address_all` ([`ring`]).
+    /// `os_sync_wake_by_address_all` (`ring`).
     FanOut,
-    /// `os_sync_wake_by_address_any` ([`sync::wake_one`]).
+    /// `os_sync_wake_by_address_any` (`sync::wake_one`).
     One,
 }
 
 /// The Windows bodies (the Windows port's file; not built until it is written).
 #[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+use windows as os_bell;
+/// The doorbell waits that failed in this process and the last OS error (Windows: a failed wait reads as a timeout).
+#[cfg(windows)]
+pub use windows::wait_failures;
 
 /// The OS half of one doorbell: on unix nothing (the kernel compares the shared word itself), so a ZST;
 /// on Windows (`bridge/windows.rs`) the event or the FanOut slots' events and the registration mask's owner.
@@ -595,6 +618,7 @@ impl std::error::Error for TooManyWaiters {}
 
 impl Doorbell {
     /// The doorbell of a word this process creates (the host application's region or page).
+    #[cfg(unix)]
     pub fn create(kind: DoorbellKind) -> io::Result<Doorbell> {
         Ok(Doorbell {
             kind,
@@ -603,6 +627,7 @@ impl Doorbell {
     }
 
     /// The peer's doorbell of a received word, taking its OS objects from `objs` (on unix it takes none).
+    #[cfg(unix)]
     pub fn from_transferables(
         kind: DoorbellKind,
         objs: &mut Vec<crate::channel::Transferable>,
@@ -616,6 +641,7 @@ impl Doorbell {
 
     /// The OS objects the peer's [`Doorbell::from_transferables`] needs, to send beside the mapping: none on unix, so
     /// a frame carries exactly its mapping (`region + doorbell.transferables()`).
+    #[cfg(unix)]
     pub fn transferables(&self) -> io::Result<Vec<crate::channel::Transferable>> {
         Ok(Vec::new())
     }
@@ -638,6 +664,7 @@ impl Doorbell {
 
     /// FanOut only: waiter `slot`'s own endpoint and the objects its process needs (none on unix, where every waiter
     /// waits on the shared word). A slot past [`FAN_SLOTS`] is [`TooManyWaiters`], with nothing registered.
+    #[cfg(unix)]
     pub fn endpoint(
         &self,
         slot: u8,
@@ -690,6 +717,7 @@ fn hub_set_groups(groups: u8) -> io::Result<()> {
 impl HubSet {
     /// The host application's side: a hub set of `groups` ring groups (1..=64) and the objects the child needs to open
     /// it (none on unix). `InvalidInput` for 0 or more than 64 groups; an OS failure is its error.
+    #[cfg(unix)]
     pub fn create(groups: u8) -> io::Result<(HubSet, Vec<crate::channel::Transferable>)> {
         hub_set_groups(groups)?;
         Ok((
@@ -704,6 +732,7 @@ impl HubSet {
     /// The child's side: the hub set of `groups` ring groups, taking its objects from the front of `objs` (none on
     /// unix). `InvalidInput` for 0 or more than 64 groups; on Windows a missing, short or mismatched section is
     /// `InvalidData`, naming what differs.
+    #[cfg(unix)]
     pub fn from_transferables(
         groups: u8,
         objs: &mut Vec<crate::channel::Transferable>,
@@ -723,6 +752,7 @@ impl HubSet {
     }
 
     /// Group `group`'s FanOut doorbell (bound to its mask on Windows). A group outside the set is `InvalidInput`.
+    #[cfg(unix)]
     pub fn doorbell(&self, group: u8) -> io::Result<Doorbell> {
         // The mutation check (never in a normal build): every group is accepted.
         // `a_hub_set_is_no_object_on_unix_and_bounds_its_groups` must fail.
@@ -743,6 +773,7 @@ impl Doorbell {
     /// The child's side of [`Doorbell::endpoint`]: waiter `slot`'s endpoint on this FanOut doorbell, taking its event
     /// from the front of `objs` on Windows (none on unix, where it is [`FanOutEndpoint::from_transferables`]). Not a
     /// FanOut doorbell: `InvalidInput`; a slot past [`FAN_SLOTS`]: `InvalidData` ([`TooManyWaiters`]).
+    #[cfg(unix)]
     pub fn receive_endpoint(
         &self,
         slot: u8,
@@ -786,6 +817,7 @@ impl<'a> Waker<'a> {
     /// `word.store(value, Release)`, then the wake of its kind. `Ok` when it woke someone or there was no waiter;
     /// [`WakeError`] otherwise (the caller counts it).
     #[inline]
+    #[cfg(unix)]
     pub fn ring(&self, value: u64) -> Result<(), WakeError> {
         self.word.store(value, Ordering::Release);
         self.wake()
@@ -793,6 +825,7 @@ impl<'a> Waker<'a> {
 
     /// The wake of its kind without a store (a wedge ping, a hub switch: the word was written before).
     #[inline]
+    #[cfg(unix)]
     pub fn wake(&self) -> Result<(), WakeError> {
         let r = match self.kind {
             // The mutation check (never in a normal build): a FanOut ring wakes one waiter. The fan-out waiters test
@@ -806,12 +839,14 @@ impl<'a> Waker<'a> {
 
     /// Wake every waiter of the word, whatever its kind (a chain's stop, a hub switch's wake of a parked `seq`).
     #[inline]
+    #[cfg(unix)]
     pub fn wake_all(&self) -> Result<(), WakeError> {
         ring(self.word).map_err(WakeError)
     }
 
     /// Block while the word holds `seen`, or until `deadline` (an `Instant`; `None` waits for a wake).
     /// Spurious returns are possible; the caller re-checks. Never on the callback.
+    #[cfg(unix)]
     pub fn wait(&self, seen: u64, deadline: Option<std::time::Instant>) -> sync::Waited {
         wait_word(self.word, seen, deadline)
     }
@@ -873,6 +908,7 @@ pub struct FanOutEndpoint {
 impl FanOutEndpoint {
     /// The waiter's endpoint in the process that received it: its slot (the one the chain load names on Windows; unix
     /// sends none and passes 0) and its objects (none on unix).
+    #[cfg(unix)]
     pub fn from_transferables(
         slot: u8,
         objs: &mut Vec<crate::channel::Transferable>,
@@ -896,6 +932,7 @@ impl FanOutEndpoint {
     }
 
     /// Block while the ring group's hub `word` holds `seen`, or until `deadline`. Spurious returns are possible.
+    #[cfg(unix)]
     pub fn wait(
         &self,
         word: &AtomicU64,
@@ -908,6 +945,7 @@ impl FanOutEndpoint {
 
 /// The unix wait of a waker or an endpoint: the deadline becomes the remaining time of today's timed wait (the same
 /// syscall); a deadline already past is a timeout with no syscall.
+#[cfg(unix)]
 fn wait_word(word: &AtomicU64, seen: u64, deadline: Option<std::time::Instant>) -> sync::Waited {
     match deadline {
         None => sync::wait(word, seen),
@@ -1046,6 +1084,7 @@ fn kr_err(what: &str, kr: i32) -> io::Error {
     io::Error::other(format!("{what}: kern_return {kr:#x}"))
 }
 
+#[cfg_attr(windows, allow(dead_code))] // Mach is `Unsupported` on Windows (as on Linux)
 /// A receive right this task owns (the supervisor's channel port, the child's own port).
 #[derive(Debug)]
 pub struct MachReceive {
@@ -1053,6 +1092,7 @@ pub struct MachReceive {
     name: u32,
 }
 
+#[cfg_attr(windows, allow(dead_code))] // Mach is `Unsupported` on Windows (as on Linux)
 /// One user reference of a send right.
 #[derive(Debug)]
 pub struct MachSend {
@@ -1316,7 +1356,7 @@ impl Drop for MachSend {
 #[cfg(target_os = "macos")]
 const _: u32 = mach::RIGHT_SEND + mach::MOVE_SEND;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 impl MachReceive {
     /// Unsupported on Linux (no Mach ports): always `ErrorKind::Unsupported`.
     pub fn new() -> io::Result<MachReceive> {
@@ -1336,7 +1376,7 @@ impl MachReceive {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 impl MachSend {
     /// Unsupported on Linux (no Mach ports): always `ErrorKind::Unsupported`.
     pub fn look_up(_: &str) -> io::Result<MachSend> {
@@ -1352,13 +1392,14 @@ impl MachSend {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 /// No port is ever registered on Linux: always `None`.
 pub fn take_registered_port() -> Option<MachSend> {
     None
 }
 
-#[cfg(target_os = "linux")]
+#[cfg_attr(windows, allow(dead_code))] // Mach is `Unsupported` on Windows (as on Linux)
+#[cfg(any(target_os = "linux", windows))]
 pub(crate) fn register_ports(_: Option<&MachSend>) -> io::Result<()> {
     Ok(())
 }
@@ -1368,6 +1409,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(unix)]
     fn a_region_is_unlinked_page_rounded_and_shared_through_its_descriptor() {
         let (m, fd) = Mapping::create(67_456).unwrap();
         assert_eq!(m.len(), 80 * 1024);
@@ -1382,6 +1424,7 @@ mod tests {
     /// The mapping travels as a `Transferable` (read-write) and the peer maps it from one, with
     /// the same length check: a short object is `InvalidData`. `--cfg mutant_mapping_len_unchecked` must fail this.
     #[test]
+    #[cfg(unix)]
     fn a_mapping_travels_as_a_transferable_and_its_length_is_checked() {
         let (m, t) = Mapping::create(PAGE).unwrap();
         assert_eq!(t.access(), crate::channel::Access::ReadWrite);
@@ -1404,6 +1447,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn ring_without_a_waiter_is_success_and_a_wait_returns_on_a_changed_word() {
         let w = AtomicU64::new(1);
         assert_eq!(ring(&w), Ok(()));
@@ -1417,6 +1461,7 @@ mod tests {
     /// A hub set on unix: no object to send or take, a FanOut doorbell per group inside it, `InvalidInput` for a group
     /// outside it and for 0 or more than 64 groups; its doorbells' endpoints are today's. `--cfg
     /// mutant_hub_set_group_unbounded` (every group accepted) must fail this.
+    #[cfg(unix)]
     #[test]
     fn a_hub_set_is_no_object_on_unix_and_bounds_its_groups() {
         let (set, objs) = HubSet::create(4).unwrap();
@@ -1571,6 +1616,7 @@ mod tests {
     /// `TooManyWaiters` and nothing is registered; on unix an endpoint carries no object. `--cfg
     /// mutant_endpoint_unbounded` must fail this.
     #[test]
+    #[cfg(unix)]
     fn a_65th_waiter_is_too_many_and_nothing_is_registered() {
         let d = Doorbell::create(DoorbellKind::FanOut).unwrap();
         let (e, objs) = d.endpoint(FAN_SLOTS - 1).unwrap();

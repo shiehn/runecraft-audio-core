@@ -7,10 +7,15 @@
 //! length is passed with it; nothing returned to the caller borrows C memory (strings are copied out before the call's
 //! buffer goes away); no function retains a pointer after it returns.
 
+#[cfg(unix)]
 use std::ffi::CString;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
+#[cfg(unix)]
 use std::os::unix::io::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+#[cfg_attr(windows, allow(unused_imports))]
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The unix-only calls (the spawn by descriptor, the raw-pid waits, descriptor 3, the log's file calls) and the unix
@@ -19,25 +24,41 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub mod unix;
 #[cfg(unix)]
 use unix::*;
+/// The Linux bodies of the process queries (`/proc`).
+#[cfg(target_os = "linux")]
+mod linux;
 
+#[cfg(unix)]
 /// This process's parent pid now (`getppid`; 1 once the parent died and launchd adopted us).
 pub fn parent_pid() -> u32 {
     // SAFETY: getppid has no preconditions and cannot fail.
     unsafe { libc::getppid() as u32 }
 }
 
+#[cfg(unix)]
 /// The parent a process was started by, read once, on the first line of `main`: a parent read after set-up
 /// is wrong when the parent died during it (the kernel has reparented us by then, so the read returns the new parent
 /// and an exit-with-parent watch on it never fires). Only for a process that must exit with its parent (a supervised
 /// child, or a program under its exit-with-parent mode): [`EntryParent::gone`] also counts launchd (pid 1) as gone,
 /// which is wrong for a process launchd itself started.
+///
+/// On Linux an orphan is adopted by the nearest subreaper (such as `systemd --user`) or `init`, not always pid 1, so
+/// [`EntryParent::read`] also records whether this process was adopted before it ran: its entry parent is in another
+/// session and it leads no session of its own (a live parent shares its child's session; an adopter is in its own).
+/// [`EntryParent::gone`] counts that as gone. Any `/proc` read or parse error is "not adopted". The false positive,
+/// accepted as launchd's is: a live parent that moved itself to another session after the spawn reads as gone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct EntryParent(u32);
+pub struct EntryParent(u32, #[cfg(target_os = "linux")] bool);
 
+#[cfg(unix)]
 impl EntryParent {
     /// Read the parent now. Call it before any set-up the parent could die during.
     pub fn read() -> EntryParent {
-        EntryParent(parent_pid())
+        let parent = parent_pid();
+        #[cfg(target_os = "linux")]
+        return EntryParent(parent, linux::adopted_at_entry(parent));
+        #[cfg(not(target_os = "linux"))]
+        EntryParent(parent)
     }
 
     /// The pid read at entry.
@@ -45,8 +66,14 @@ impl EntryParent {
         self.0
     }
 
-    /// The parent is gone ([`parent_gone`] of the entry read and our parent now).
+    /// The parent is gone ([`parent_gone`] of the entry read and our parent now; on Linux, also adopted at entry).
     pub fn gone(self) -> bool {
+        // The mutation check (never in a normal build): `--cfg mutant_entry_parent_adoption_ignored` drops the Linux
+        // adoption rule; the callers' orphaned-before-main tests must fail.
+        #[cfg(target_os = "linux")]
+        if self.1 && !cfg!(mutant_entry_parent_adoption_ignored) {
+            return true;
+        }
         parent_gone(self.0, parent_pid())
     }
 
@@ -58,6 +85,7 @@ impl EntryParent {
     }
 }
 
+#[cfg(unix)]
 /// Whether a parent read as `at_entry` is gone when our parent is `now`: it changed, or it is launchd (pid 1). macOS
 /// reparents every orphan to launchd, so a process orphaned before `main` ran starts with 1 as its parent: no later
 /// change shows that death. For an exit-with-parent process only (see [`EntryParent`]).
@@ -67,6 +95,7 @@ pub fn parent_gone(at_entry: u32, now: u32) -> bool {
     now != at_entry || (now == 1 && !cfg!(mutant_entry_parent_launchd_alive))
 }
 
+#[cfg(unix)]
 /// Send `sig` to `pid` (a process this program started). True on success. Crate-private: a raw pid may have been
 /// reaped and reused, so a caller outside the crate signals only through an owned handle ([`Child::kill`],
 /// [`GroupLeader::kill_group`]).
@@ -77,6 +106,7 @@ pub(crate) fn signal_pid(pid: u32, sig: libc::c_int) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, sig) == 0 }
 }
 
+#[cfg(unix)]
 /// Whether a process with this pid exists now (`kill(pid, 0)`: no signal is delivered). A probe of a pid this process
 /// did not spawn (a supervised child's watch of its parent); the answer may be stale by the time it returns.
 ///
@@ -101,6 +131,7 @@ pub fn pid_exists(pid: u32) -> bool {
     signal_pid(pid, 0)
 }
 
+#[cfg(unix)]
 /// [`signal_pid`] with SIGKILL.
 pub(crate) fn sigkill(pid: u32) -> bool {
     signal_pid(pid, libc::SIGKILL)
@@ -123,6 +154,7 @@ pub enum ChildExit {
     Killed,
 }
 
+#[cfg(unix)]
 /// The exit as the logs and the events have always spelled it (the `Debug` form of before `Killed`): on unix our own
 /// kill reads `Signaled(9)`, so every log line and golden that names an exit keeps its bytes.
 impl std::fmt::Display for ChildExit {
@@ -136,6 +168,7 @@ impl std::fmt::Display for ChildExit {
     }
 }
 
+#[cfg(unix)]
 /// `exit`, as [`ChildExit::Killed`] when it is a SIGKILL exit and this process sent it.
 fn ours(exit: ChildExit, we_killed: bool) -> ChildExit {
     // The mutation check (never in a normal build): every SIGKILL exit is ours.
@@ -150,7 +183,9 @@ fn ours(exit: ChildExit, we_killed: bool) -> ChildExit {
 
 /// The Windows bodies (the Windows port's file; not built until it is written).
 #[cfg(windows)]
-mod windows;
+pub mod windows;
+#[cfg(windows)]
+pub use windows::{Child, ExitWaiter, GroupLeader, spawn_child, spawn_group};
 
 /// What to spawn: the program, its arguments and its whole environment (nothing is inherited).
 #[derive(Clone, Copy, Debug)]
@@ -187,6 +222,13 @@ impl<'a> Spawn<'a> {
 pub trait ChildIdentity: sealed::Sealed {
     /// The child's pid.
     fn child_pid(&self) -> u32;
+    /// What the Windows peer check knows of the child (its handle, its job, its sandbox); `None` for a made-up peer,
+    /// which therefore never passes the check.
+    #[cfg(windows)]
+    #[doc(hidden)]
+    fn peer_identity(&self) -> Option<crate::channel::windows::PeerIdentity<'_>> {
+        None
+    }
 }
 
 mod sealed {
@@ -199,12 +241,20 @@ impl ChildIdentity for Child {
     fn child_pid(&self) -> u32 {
         self.pid
     }
+    #[cfg(windows)]
+    fn peer_identity(&self) -> Option<crate::channel::windows::PeerIdentity<'_>> {
+        Some(self.identity())
+    }
 }
 
 impl sealed::Sealed for GroupLeader {}
 impl ChildIdentity for GroupLeader {
     fn child_pid(&self) -> u32 {
         self.pid
+    }
+    #[cfg(windows)]
+    fn peer_identity(&self) -> Option<crate::channel::windows::PeerIdentity<'_>> {
+        Some(self.identity())
     }
 }
 
@@ -226,6 +276,7 @@ pub mod testing {
     }
 }
 
+#[cfg(unix)]
 /// The portable spawn: `s`, with `end` as the child's end of the control channel (on unix its
 /// descriptor 3; the parent's copy closes when this returns), no process group of its own and the caller's stderr:
 /// the live child's spawn. The unix body is [`spawn_stdio_only`]'s.
@@ -234,6 +285,7 @@ pub fn spawn_child(s: &Spawn<'_>, end: crate::channel::ChildEnd) -> std::io::Res
     spawn_stdio_only(s.program, s.args, s.env, end.as_fd(), None).map(Child::from_spawned)
 }
 
+#[cfg(unix)]
 /// The portable group spawn (the scan's): `s` leading a process group of its own, `end` as its channel end, and its
 /// stderr on `stderr` (a pipe's write end, for the capture) or the caller's. The unix body is
 /// [`spawn_stdio_only_in_group`]'s.
@@ -271,6 +323,7 @@ pub mod macos {
     }
 }
 
+#[cfg(unix)]
 /// The opt-ins of one spawn. `Default` is the live child's spawn (none).
 #[derive(Clone, Copy, Debug, Default)]
 struct SpawnOptions {
@@ -279,6 +332,7 @@ struct SpawnOptions {
     stderr: Option<libc::c_int>,
 }
 
+#[cfg(unix)]
 #[cfg(not(loom))]
 fn spawn_impl(
     program: &Path,
@@ -427,6 +481,7 @@ fn spawn_impl(
     result
 }
 
+#[cfg(unix)]
 /// A child this process spawned and owns: its pid stays pinned (no reuse) until a [`Child::wait`] reaps it. Only
 /// [`spawn_child`] makes one: a pid this process did not spawn cannot become a `Child` (whose `wait` and `kill` would
 /// then reach a stranger).
@@ -457,6 +512,7 @@ pub struct Child {
     killed: AtomicBool,
 }
 
+#[cfg(unix)]
 /// `waitpid(pid, WNOHANG)`, `EINTR` retried: `Ok(Some(exit))` when it reaped, `Ok(None)` while the child runs.
 fn reap_nohang(pid: u32) -> std::io::Result<Option<ChildExit>> {
     loop {
@@ -480,10 +536,12 @@ fn reap_nohang(pid: u32) -> std::io::Result<Option<ChildExit>> {
     }
 }
 
+#[cfg(unix)]
 /// How many times [`Child::wait`]'s blocking wait goes back to `waitid` when `waitpid` reaps nothing after it (1 ms
 /// apart), before it returns the error.
 const REAP_MISSES: u32 = 1000;
 
+#[cfg(unix)]
 /// The locked reap of the blocking wait: [`reap_nohang`], with the unit tests' miss seam in front of it.
 fn reap_locked(pid: u32) -> std::io::Result<Option<ChildExit>> {
     #[cfg(test)]
@@ -493,6 +551,7 @@ fn reap_locked(pid: u32) -> std::io::Result<Option<ChildExit>> {
     reap_nohang(pid)
 }
 
+#[cfg(unix)]
 impl Child {
     /// The child `pid`, which this process spawned ([`spawn_stdio_only`]) and has not reaped.
     pub(crate) fn from_spawned(pid: u32) -> Child {
@@ -623,6 +682,7 @@ impl Child {
     }
 }
 
+#[cfg(unix)]
 impl Drop for Child {
     fn drop(&mut self) {
         // The mutation check (never in a normal build): today's drop, which neither kills nor reaps.
@@ -643,6 +703,7 @@ impl Drop for Child {
     }
 }
 
+#[cfg(unix)]
 /// The signal ledger (test builds and the `test-ledger` feature only, never a shipped binary): which pids a [`Child`]
 /// has reaped, and every `kill(2)` this module sent to one of them afterwards. A test reads
 /// [`signals_after_reap`] (must stay 0 in every test) and [`kills_refused_after_reap`] (the guard was exercised). A
@@ -700,6 +761,7 @@ mod ledger {
     }
 }
 
+#[cfg(unix)]
 /// The ledger's count of signals this module sent to a pid after a [`Child`] reaped it (test builds and the
 /// `test-ledger` feature only). Every test must see 0.
 #[cfg(any(test, feature = "test-ledger"))]
@@ -708,6 +770,7 @@ pub fn signals_after_reap() -> u64 {
     ledger::after_reap()
 }
 
+#[cfg(unix)]
 /// The ledger's count of [`Child::kill`] calls refused because the child was already reaped (test builds and the
 /// `test-ledger` feature only).
 #[cfg(any(test, feature = "test-ledger"))]
@@ -716,6 +779,7 @@ pub fn kills_refused_after_reap() -> u64 {
     ledger::refused_count()
 }
 
+#[cfg(unix)]
 /// The unit tests' miss seam: the next `n` locked reaps of one pid report "nothing reaped" (the waitid / waitpid
 /// mismatch, which the kernel never produces on demand).
 #[cfg(test)]
@@ -747,6 +811,7 @@ mod misses {
     }
 }
 
+#[cfg(unix)]
 /// The unit tests' hold seam: a test parks the blocking wait of one pid right after it has seen the exit (and, under
 /// the reap-outside-the-lock mutant, after its reap), and releases it.
 #[cfg(test)]
@@ -813,6 +878,7 @@ pub enum GroupKillError {
     Os(i32),
 }
 
+#[cfg(unix)]
 impl std::fmt::Display for GroupKillError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -830,8 +896,10 @@ impl std::fmt::Display for GroupKillError {
     }
 }
 
+#[cfg(unix)]
 impl std::error::Error for GroupKillError {}
 
+#[cfg(unix)]
 /// The pure check every group signal passes through BEFORE any syscall: a group id ≤ 1, or one that is no valid
 /// `pid_t`, is refused. Returns the id as a `pid_t`.
 pub(crate) fn group_target(pgid: u32) -> Result<libc::pid_t, GroupKillError> {
@@ -846,22 +914,26 @@ pub(crate) fn group_target(pgid: u32) -> Result<libc::pid_t, GroupKillError> {
     Ok(pgid as libc::pid_t)
 }
 
+#[cfg(unix)]
 thread_local! {
     /// The `waitid` / `killpg` syscalls [`GroupLeader::kill_group`] made on this thread (a test reads it to prove a
     /// refusal made none). Per thread, so a parallel test's kills never move another test's count.
     static GROUP_SYSCALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
+#[cfg(unix)]
 /// The group syscalls [`GroupLeader::kill_group`] has made on the calling thread.
 #[cfg(test)]
 pub(crate) fn group_syscalls_on_this_thread() -> u64 {
     GROUP_SYSCALLS.with(|c| c.get())
 }
 
+#[cfg(unix)]
 fn count_group_syscall() {
     GROUP_SYSCALLS.with(|c| c.set(c.get() + 1));
 }
 
+#[cfg(unix)]
 /// The leader of a process group this process spawned ([`spawn_stdio_only_in_group`]), not yet reaped. Not `Clone`:
 /// one owner, and the group can be signalled only through it, so only while the leader is still ours. Dropped
 /// without [`GroupLeader::reap`], it SIGKILLs the group and reaps the leader (fail-closed: no scan child outlives its
@@ -875,6 +947,7 @@ pub struct GroupLeader {
     killed: std::sync::Arc<AtomicBool>,
 }
 
+#[cfg(unix)]
 /// A scan supervisor's waiter of a [`GroupLeader`]'s exit, for another thread: it reads the exit without reaping it
 /// (the leader stays ours until [`GroupLeader::reap`]).
 #[derive(Debug)]
@@ -883,6 +956,7 @@ pub struct ExitWaiter {
     killed: std::sync::Arc<AtomicBool>,
 }
 
+#[cfg(unix)]
 impl ExitWaiter {
     /// Block until the leader has exited, without reaping it ([`wait_exit_nowait`]); a SIGKILL exit after the owner's
     /// `kill_group(SIGKILL)` is [`ChildExit::Killed`].
@@ -891,6 +965,7 @@ impl ExitWaiter {
     }
 }
 
+#[cfg(unix)]
 /// `waitid(P_PID, pid, WEXITED | flags)` on a live local siginfo. `Ok(None)`: not exited yet (only with `WNOHANG`).
 fn waitid_exit(pid: u32, flags: libc::c_int) -> std::io::Result<Option<ChildExit>> {
     loop {
@@ -915,6 +990,7 @@ fn waitid_exit(pid: u32, flags: libc::c_int) -> std::io::Result<Option<ChildExit
     }
 }
 
+#[cfg(unix)]
 /// The exit a `waitid` wrote: None when it wrote none (`WNOHANG`, still running: `si_pid` stays 0).
 fn siginfo_exit(info: &libc::siginfo_t) -> Option<ChildExit> {
     #[cfg(target_os = "macos")]
@@ -932,6 +1008,7 @@ fn siginfo_exit(info: &libc::siginfo_t) -> Option<ChildExit> {
     })
 }
 
+#[cfg(unix)]
 impl GroupLeader {
     /// The leader's pid.
     pub fn pid(&self) -> u32 {
@@ -957,7 +1034,7 @@ impl GroupLeader {
         }
     }
 
-    /// SIGKILL every process of the group (`killpg`). [`group_target`] refuses an id ≤ 1 first, with no syscall; then a
+    /// SIGKILL every process of the group (`killpg`). `group_target` refuses an id ≤ 1 first, with no syscall; then a
     /// `WNOHANG | WNOWAIT` probe refuses a leader that is not an unreaped child of ours (the contract above makes that
     /// a bug, not a race). A group whose only member is the exited leader may answer `Os(ESRCH)`. Any other signal:
     /// [`unix::GroupLeaderExt::signal_group`].
@@ -1002,6 +1079,7 @@ impl GroupLeader {
     }
 }
 
+#[cfg(unix)]
 impl Drop for GroupLeader {
     fn drop(&mut self) {
         if !self.reaped {
@@ -1011,6 +1089,7 @@ impl Drop for GroupLeader {
     }
 }
 
+#[cfg(unix)]
 /// The one `killpg` of the module, reached only from [`GroupLeader`]'s group signal after [`group_target`].
 fn killpg_raw(pgid: libc::pid_t, sig: libc::c_int) -> Result<(), GroupKillError> {
     // The unit tests' fence: should a mutation ever let an id ≤ 1 through, the test binary panics here instead of
@@ -1031,6 +1110,7 @@ fn killpg_raw(pgid: libc::pid_t, sig: libc::c_int) -> Result<(), GroupKillError>
     }
 }
 
+#[cfg(unix)]
 /// `getpgid(pid)`: the process group of `pid` (0: this process). None when it fails (`ESRCH`).
 pub fn process_group_of(pid: u32) -> Option<u32> {
     // SAFETY: getpgid has no memory preconditions.
@@ -1038,6 +1118,7 @@ pub fn process_group_of(pid: u32) -> Option<u32> {
     (g >= 0).then_some(g as u32)
 }
 
+#[cfg(unix)]
 /// One process as the kernel describes it (macOS `proc_pidinfo(PROC_PIDTBSDINFO)`): what the scan supervisor needs to
 /// count a group's leftovers and a scan's escapees. Read only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1056,6 +1137,7 @@ pub struct ProcInfo {
     pub zombie: bool,
 }
 
+#[cfg(unix)]
 impl ProcInfo {
     /// A value of these fields. The struct is `#[non_exhaustive]`: a field added later is optional and starts
     /// at its default here.
@@ -1075,7 +1157,10 @@ impl ProcInfo {
 #[cfg(target_os = "macos")]
 const SZOMB: u32 = 5;
 
-/// The kernel's description of `pid` (None: no such process, or not readable). Always None on other targets.
+#[cfg(unix)]
+/// The kernel's description of `pid` (None: no such process, or not readable). On Linux, from `/proc/<pid>/stat` read
+/// bounded, with the start time on `/proc/stat`'s boot time (`btime`, whole seconds, read once per process) plus the
+/// start ticks; a malformed line is None.
 pub fn proc_info(pid: u32) -> Option<ProcInfo> {
     #[cfg(target_os = "macos")]
     {
@@ -1102,11 +1187,11 @@ pub fn proc_info(pid: u32) -> Option<ProcInfo> {
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = pid;
-        None
+        linux::proc_info(pid)
     }
 }
 
+#[cfg(unix)]
 /// The most pids one listing returns (a scan's tree or group larger than this is reported truncated at it).
 pub const PID_LIST_MAX: usize = 4096;
 
@@ -1134,7 +1219,9 @@ fn list_pids(group: bool, id: u32) -> Vec<u32> {
         .collect()
 }
 
-/// The children of `pid` (macOS `proc_listchildpids`; empty on failure and on other targets).
+#[cfg(unix)]
+/// The children of `pid` (macOS `proc_listchildpids`; on Linux a scan of `/proc` by parent pid, ascending; empty on
+/// failure).
 pub fn child_pids(pid: u32) -> Vec<u32> {
     #[cfg(target_os = "macos")]
     {
@@ -1142,12 +1229,13 @@ pub fn child_pids(pid: u32) -> Vec<u32> {
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = pid;
-        Vec::new()
+        linux::pids_where(|s| s.ppid == pid)
     }
 }
 
-/// The members of process group `pgid`, zombies included (macOS `proc_listpgrppids`; empty on failure and on other
+#[cfg(unix)]
+/// The members of process group `pgid`, zombies included (macOS `proc_listpgrppids`; on Linux a scan of `/proc` by
+/// process group, ascending; empty on failure and on other
 /// targets). Read only: nothing is signalled.
 pub fn group_pids(pgid: u32) -> Vec<u32> {
     #[cfg(target_os = "macos")]
@@ -1156,11 +1244,11 @@ pub fn group_pids(pgid: u32) -> Vec<u32> {
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = pgid;
-        Vec::new()
+        linux::pids_where(|s| s.pgrp == pgid)
     }
 }
 
+#[cfg(unix)]
 #[cfg(test)]
 mod tests {
     use super::*;

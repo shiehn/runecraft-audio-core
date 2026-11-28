@@ -1,6 +1,8 @@
 //! The log end to end through the one installed drainer (one per process, so one test): the session's file, the
 //! schema, levels and their expiry, the realtime ring, flush on error, the bounded flush, disk-low stop and resume,
 //! drops of a full queue, and `session.end` at shutdown.
+// unix links and descriptors throughout; the Windows log is tested in tests/windows_log.rs.
+#![cfg(unix)]
 use runecraft_log::{Config, Level, RtLog, Value, log};
 #[path = "common/example_vocab.rs"]
 mod example_vocab;

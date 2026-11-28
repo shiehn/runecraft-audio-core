@@ -11,7 +11,16 @@
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
+#[cfg(unix)]
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+// Windows: the unix names over handles (`runecraft_ipc::dirfd::os`), so this file compiles unchanged.
+#[cfg(windows)]
+use runecraft_ipc::dirfd::os::{AsFd, BorrowedFd, OwnedFd};
+// The folder and file calls of the OS (the same functions on each).
+#[cfg(unix)]
+use runecraft_ipc::process::unix as osp;
+#[cfg(windows)]
+use runecraft_ipc::process::windows as osp;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -92,18 +101,15 @@ fn lab_dir_why(v: &crate::Vocab, home: &Path, comp: &str) -> Result<(OwnedFd, Pa
     let folder = v
         .folder
         .ok_or("this vocabulary names no log folder (the folder is the parent's)")?;
-    let (mut fd, mut path) = runecraft_ipc::process::unix::resolve_dir(home)?;
+    let (mut fd, mut path) = osp::resolve_dir(home)?;
     for part in [folder, comp] {
         path.push(part);
-        let next = match runecraft_ipc::process::unix::open_dir_nofollow(
-            Some(fd.as_fd()),
-            Path::new(part),
-        ) {
+        let next = match osp::open_dir_nofollow(Some(fd.as_fd()), Path::new(part)) {
             Ok(d) => d,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 runecraft_ipc::dirfd::mkdir(fd.as_fd(), part, 0o700)
                     .map_err(|e| format!("mkdir {}: {e}", path.display()))?;
-                runecraft_ipc::process::unix::open_dir_nofollow(Some(fd.as_fd()), Path::new(part))
+                osp::open_dir_nofollow(Some(fd.as_fd()), Path::new(part))
                     .map_err(|e| format!("{}: {e} (refused)", path.display()))?
             }
             Err(e) => return Err(format!("{}: {e} (refused)", path.display())),
@@ -153,7 +159,7 @@ fn open_locked(dir: &OwnedFd, folder: &Path, name: &str) -> Result<File, String>
             folder.join(name).display()
         )
     })?;
-    if !runecraft_ipc::process::unix::flock_exclusive_nonblocking(f.as_fd()) {
+    if !osp::flock_exclusive_nonblocking(f.as_fd()) {
         return Err(format!(
             "{} is locked by another process",
             folder.join(name).display()
@@ -168,8 +174,8 @@ pub(crate) fn locked_elsewhere(dir: BorrowedFd<'_>, name: &str) -> bool {
     let Ok(f) = runecraft_ipc::dirfd::open_read(dir, name) else {
         return true;
     };
-    if runecraft_ipc::process::unix::flock_exclusive_nonblocking(f.as_fd()) {
-        runecraft_ipc::process::unix::flock_unlock(f.as_fd());
+    if osp::flock_exclusive_nonblocking(f.as_fd()) {
+        osp::flock_unlock(f.as_fd());
         false
     } else {
         true
@@ -180,8 +186,8 @@ pub(crate) fn locked_elsewhere(dir: BorrowedFd<'_>, name: &str) -> bool {
 /// nobody holds; None when nothing (or a dangling link's nothing) is there.
 pub(crate) fn held_by_another(dir: BorrowedFd<'_>, name: &str) -> Option<bool> {
     let f = runecraft_ipc::dirfd::open_read(dir, name).ok()?;
-    if runecraft_ipc::process::unix::flock_exclusive_nonblocking(f.as_fd()) {
-        runecraft_ipc::process::unix::flock_unlock(f.as_fd());
+    if osp::flock_exclusive_nonblocking(f.as_fd()) {
+        osp::flock_unlock(f.as_fd());
         Some(false)
     } else {
         Some(true)
@@ -208,6 +214,7 @@ pub(crate) fn ended_clean(dir: BorrowedFd<'_>, name: &str) -> Option<bool> {
 }
 
 /// `link` -> `target` in the held folder: a temporary link, then an atomic `renameat` over the old one.
+#[cfg(unix)]
 fn set_link(dir: BorrowedFd<'_>, link: &str, target: &str) {
     let tmp = format!(".{link}.{}.tmp", std::process::id());
     let _ = runecraft_ipc::dirfd::unlink(dir, &tmp);
@@ -219,9 +226,37 @@ fn set_link(dir: BorrowedFd<'_>, link: &str, target: &str) {
 }
 
 /// The plain file name `link` points at in the folder, if it is one of `comp`'s files.
+#[cfg(unix)]
 fn link_target(dir: BorrowedFd<'_>, link: &str, comp: &str) -> Option<String> {
     let s = runecraft_ipc::dirfd::readlink(dir, link)?;
     (!s.contains('/') && s.starts_with(&format!("{comp}-")) && s.ends_with(".log")).then_some(s)
+}
+
+/// Windows: `link` -> `target` as the pointer file `<link>.txt` (links need a privilege on Windows), written whole and
+/// renamed into place.
+#[cfg(windows)]
+fn set_link(dir: BorrowedFd<'_>, link: &str, target: &str) {
+    let _ = runecraft_ipc::dirfd::write_pointer(dir, &format!("{link}.txt"), target);
+}
+
+/// Windows: the plain file name the pointer file `<link>.txt` holds, if it is well formed and one of `comp`'s files.
+#[cfg(windows)]
+fn link_target(dir: BorrowedFd<'_>, link: &str, comp: &str) -> Option<String> {
+    let s = runecraft_ipc::dirfd::read_pointer(dir, &format!("{link}.txt"))?;
+    (s.starts_with(&format!("{comp}-")) && s.ends_with(".log")).then_some(s)
+}
+
+/// The file a log folder's `current` names (its link on unix, its pointer file on Windows), if it is one of `comp`'s
+/// files: callers read it the same way on every OS.
+pub fn resolve_current(folder: &Path, comp: &str) -> Option<String> {
+    let dir = osp::open_dir_nofollow(None, folder).ok()?;
+    link_target(dir.as_fd(), "current", comp)
+}
+
+/// As [`resolve_current`], for `previous` (the last file of the session before).
+pub fn resolve_previous(folder: &Path, comp: &str) -> Option<String> {
+    let dir = osp::open_dir_nofollow(None, folder).ok()?;
+    link_target(dir.as_fd(), "previous", comp)
 }
 
 impl Writer {
@@ -485,7 +520,7 @@ pub(crate) fn folder_salt(dir: BorrowedFd<'_>) -> Result<[u8; 16], String> {
             None => {}
         }
         let mut b = [0u8; 16];
-        runecraft_ipc::process::unix::getentropy(&mut b)
+        osp::getentropy(&mut b)
             .map_err(|e| format!("getentropy: errno {}", e.raw_os_error().unwrap_or(0)))?;
         static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let tmp = format!(
@@ -509,7 +544,7 @@ pub(crate) fn folder_salt(dir: BorrowedFd<'_>) -> Result<[u8; 16], String> {
     Err("the salt file could not be settled".into())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::example_vocab::EXAMPLE;
