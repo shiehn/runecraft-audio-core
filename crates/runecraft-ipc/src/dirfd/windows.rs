@@ -601,6 +601,668 @@ pub fn write_pointer(dir: BorrowedHandle<'_>, name: &str, target: &str) -> Resul
     Ok(())
 }
 
+/// Windows extension; may change in 0.x. Windows-only calls with no unix twin yet: the facts of an open handle a path
+/// policy judges, and the handle-relative hard link and cross-folder rename. Each refusal or failure is the crate's
+/// [`Error`](crate::Error): [`Refused`](crate::Error::Refused) with the reason, or [`Os`](crate::Error::Os) with the
+/// OS error code.
+pub mod windows {
+    use super::{name_w, nt_open, raw};
+    use std::ffi::OsString;
+    use std::io::{Error, Result};
+    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::io::{AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
+    use std::path::{Path, PathBuf};
+
+    use windows_sys::Wdk::Storage::FileSystem::{
+        FILE_ACCESS_INFORMATION, FILE_LINK_ENTRY_INFORMATION, FILE_LINK_INFORMATION,
+        FILE_LINK_POSIX_SEMANTICS, FILE_LINK_REPLACE_IF_EXISTS, FILE_LINKS_INFORMATION,
+        FILE_NON_DIRECTORY_FILE, FILE_OPEN, FILE_RENAME_INFORMATION, FILE_RENAME_POSIX_SEMANTICS,
+        FILE_RENAME_REPLACE_IF_EXISTS, FileAccessInformation, FileHardLinkInformation,
+        FileLinkInformationEx, FileRenameInformationEx, NtQueryInformationFile,
+        NtSetInformationFile,
+    };
+    use windows_sys::Win32::Foundation::{
+        GetLastError, HANDLE, INVALID_HANDLE_VALUE, RtlNtStatusToDosError, STATUS_BUFFER_OVERFLOW,
+        STATUS_BUFFER_TOO_SMALL,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        DELETE, FILE_APPEND_DATA, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_DESCRIPTOR, FILE_ID_DESCRIPTOR_0, FILE_ID_INFO,
+        FILE_NAME_NORMALIZED, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, FILE_TYPE_DISK, FILE_WRITE_ATTRIBUTES, FILE_WRITE_DATA, FILE_WRITE_EA,
+        FileIdInfo, FileIdType, GetFileInformationByHandleEx, GetFileType,
+        GetFinalPathNameByHandleW, OpenFileById, VOLUME_NAME_DOS, VOLUME_NAME_GUID, WRITE_DAC,
+        WRITE_OWNER,
+    };
+    use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
+
+    /// The access rights that make an open a write: any of these in a handle's granted mask, whatever its caller
+    /// asked for.
+    pub const WRITE_RIGHTS: u32 = FILE_WRITE_DATA
+        | FILE_APPEND_DATA
+        | FILE_WRITE_ATTRIBUTES
+        | FILE_WRITE_EA
+        | DELETE
+        | WRITE_DAC
+        | WRITE_OWNER;
+
+    /// What an open handle is, read from the handle itself (never by path): the facts a path policy judges after the
+    /// open. Every field is read or the call fails: never a default.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    #[non_exhaustive]
+    pub struct Facts {
+        /// A disk file or folder (`GetFileType` is `FILE_TYPE_DISK`): not a device, a pipe or a console.
+        disk: bool,
+        /// A folder.
+        directory: bool,
+        /// The handle is a reparse point itself (it was opened without following one).
+        reparse_point: bool,
+        /// Its final path in the drive-letter form (`\\?\C:\...`), normalized. None for a file on a volume with no
+        /// drive letter.
+        final_dos: Option<PathBuf>,
+        /// Its final path in the volume-GUID form (`\\?\Volume{...}\...`).
+        final_guid: PathBuf,
+        /// Its volume's serial number (with [`Facts::file_id`], the file's identity: two handles are one file
+        /// exactly when both are equal).
+        volume_serial: u64,
+        /// Its 128-bit file id on that volume.
+        file_id: [u8; 16],
+        /// Every name of the file (its hard links), each a full path in the drive-letter form when it has one,
+        /// otherwise the volume-GUID form, read from the handle.
+        names: Vec<PathBuf>,
+        /// The access the handle was granted (`FileAccessInformation`).
+        granted: u32,
+    }
+
+    impl Facts {
+        /// A disk file or folder (`GetFileType` is `FILE_TYPE_DISK`): not a device, a pipe or a console.
+        pub fn disk(&self) -> bool {
+            self.disk
+        }
+
+        /// A folder.
+        pub fn directory(&self) -> bool {
+            self.directory
+        }
+
+        /// The handle is a reparse point itself (it was opened without following one).
+        pub fn reparse_point(&self) -> bool {
+            self.reparse_point
+        }
+
+        /// Its final path in the drive-letter form (`\\?\C:\...`), normalized; None for a file on a volume with no
+        /// drive letter (and for a handle that is not a disk file).
+        pub fn final_dos(&self) -> Option<&Path> {
+            self.final_dos.as_deref()
+        }
+
+        /// Its final path in the volume-GUID form (`\\?\Volume{...}\...`); empty for a handle that is not a disk
+        /// file.
+        pub fn final_guid(&self) -> &Path {
+            &self.final_guid
+        }
+
+        /// Its volume's serial number (with [`Facts::file_id`], the file's identity: two handles are one file
+        /// exactly when both are equal).
+        pub fn volume_serial(&self) -> u64 {
+            self.volume_serial
+        }
+
+        /// Its 128-bit file id on that volume.
+        pub fn file_id(&self) -> [u8; 16] {
+            self.file_id
+        }
+
+        /// Every name of the file (its hard links), each a full path in the drive-letter form when it has one,
+        /// otherwise the volume-GUID form.
+        pub fn names(&self) -> &[PathBuf] {
+            &self.names
+        }
+
+        /// The access the handle was granted (`FileAccessInformation`).
+        pub fn granted(&self) -> u32 {
+            self.granted
+        }
+
+        /// The handle was granted any of [`WRITE_RIGHTS`].
+        pub fn grants_write(&self) -> bool {
+            self.granted & WRITE_RIGHTS != 0
+        }
+    }
+
+    /// The crate's error for an `io::Error` of this module: the OS code when there is one, else a refusal with the
+    /// text.
+    fn typed(e: Error) -> crate::Error {
+        match e.raw_os_error() {
+            Some(code) => crate::Error::Os(code),
+            None => crate::Error::Refused(e.to_string()),
+        }
+    }
+
+    /// A name that is not one plain component, refused before any call.
+    fn component(name: &str) -> std::result::Result<(), crate::Error> {
+        if super::one_component(name) {
+            Ok(())
+        } else {
+            Err(crate::Error::Refused(format!(
+                "{name:?} is not one plain name (no separator, stream, NUL, \".\" or \"..\")"
+            )))
+        }
+    }
+
+    /// The [`Facts`] of an open handle. A disk handle's every fact is read, or the call fails; a handle that is not a
+    /// disk file (a device, a pipe) reports `disk: false` and no path, name or identity.
+    pub fn facts(h: BorrowedHandle<'_>) -> std::result::Result<Facts, crate::Error> {
+        facts_io(h).map_err(typed)
+    }
+
+    fn facts_io(h: BorrowedHandle<'_>) -> Result<Facts> {
+        let hh = h.as_raw_handle() as HANDLE;
+        // SAFETY: a borrowed, open handle.
+        let disk = unsafe { GetFileType(hh) } == FILE_TYPE_DISK;
+        let granted = granted_access(hh)?;
+        if !disk {
+            return Ok(Facts {
+                disk,
+                directory: false,
+                reparse_point: false,
+                final_dos: None,
+                final_guid: PathBuf::new(),
+                volume_serial: 0,
+                file_id: [0; 16],
+                names: Vec::new(),
+                granted,
+            });
+        }
+        let basic = super::basic(hh)?;
+        let final_guid = final_path(hh, VOLUME_NAME_GUID)?;
+        let final_dos = final_path(hh, VOLUME_NAME_DOS).ok();
+        let (volume_serial, file_id) = identity(hh)?;
+        let directory = basic.FileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0;
+        let names = if directory {
+            vec![final_dos.clone().unwrap_or_else(|| final_guid.clone())]
+        } else {
+            link_names(h)?
+        };
+        Ok(Facts {
+            disk,
+            directory,
+            reparse_point: basic.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0,
+            final_dos,
+            final_guid,
+            volume_serial,
+            file_id,
+            names,
+            granted,
+        })
+    }
+
+    fn granted_access(h: HANDLE) -> Result<u32> {
+        let mut info = FILE_ACCESS_INFORMATION { AccessFlags: 0 };
+        // SAFETY: an all-zero IO_STATUS_BLOCK is a valid out-parameter.
+        let mut iosb: IO_STATUS_BLOCK = unsafe { std::mem::zeroed() };
+        // SAFETY: a borrowed handle; `info` is live and its size passed.
+        let st = unsafe {
+            NtQueryInformationFile(
+                h,
+                &mut iosb,
+                (&mut info as *mut FILE_ACCESS_INFORMATION).cast(),
+                std::mem::size_of::<FILE_ACCESS_INFORMATION>() as u32,
+                FileAccessInformation,
+            )
+        };
+        if st < 0 {
+            return Err(nt_err(st));
+        }
+        Ok(info.AccessFlags)
+    }
+
+    fn nt_err(st: i32) -> Error {
+        // SAFETY: no preconditions.
+        Error::from_raw_os_error(unsafe { RtlNtStatusToDosError(st) } as i32)
+    }
+
+    fn final_path(h: HANDLE, volume: u32) -> Result<PathBuf> {
+        let mut buf = vec![0u16; 512];
+        loop {
+            // SAFETY: `buf` holds `buf.len()` units, as passed; the handle is borrowed for the call.
+            let n = unsafe {
+                GetFinalPathNameByHandleW(
+                    h,
+                    buf.as_mut_ptr(),
+                    buf.len() as u32,
+                    FILE_NAME_NORMALIZED | volume,
+                )
+            } as usize;
+            if n == 0 {
+                return Err(Error::last_os_error());
+            }
+            // The mutation check (never in a normal build): a path past the buffer is cut to it.
+            // `a_long_handle_path_is_reported_whole` must fail.
+            if n < buf.len() || cfg!(mutant_facts_path_truncated) {
+                return Ok(PathBuf::from(OsString::from_wide(&buf[..n.min(buf.len())])));
+            }
+            if n > 64 * 1024 {
+                return Err(Error::other("a final path past 64 K units"));
+            }
+            buf.resize(n, 0);
+        }
+    }
+
+    fn identity(h: HANDLE) -> Result<(u64, [u8; 16])> {
+        // SAFETY: an all-zero FILE_ID_INFO is a valid out-parameter.
+        let mut info: FILE_ID_INFO = unsafe { std::mem::zeroed() };
+        // SAFETY: `info` is live, its size passed.
+        let ok = unsafe {
+            GetFileInformationByHandleEx(
+                h,
+                FileIdInfo,
+                (&mut info as *mut FILE_ID_INFO).cast(),
+                std::mem::size_of::<FILE_ID_INFO>() as u32,
+            )
+        };
+        if ok == 0 {
+            return Err(Error::last_os_error());
+        }
+        Ok((info.VolumeSerialNumber, info.FileId.Identifier))
+    }
+
+    /// Every hard-link name of a file, each as a full path: each link's parent opened by id on the handle's volume
+    /// (for no access) and its final path joined with the link's name. Every name or an error.
+    fn link_names(h: BorrowedHandle<'_>) -> Result<Vec<PathBuf>> {
+        let mut buf = vec![0u64; 512];
+        loop {
+            // SAFETY: an all-zero IO_STATUS_BLOCK is a valid out-parameter.
+            let mut iosb: IO_STATUS_BLOCK = unsafe { std::mem::zeroed() };
+            let len = (buf.len() * 8) as u32;
+            // SAFETY: `buf` holds `len` bytes, as passed.
+            let st = unsafe {
+                NtQueryInformationFile(
+                    h.as_raw_handle() as HANDLE,
+                    &mut iosb,
+                    buf.as_mut_ptr().cast(),
+                    len,
+                    FileHardLinkInformation,
+                )
+            };
+            if st == STATUS_BUFFER_OVERFLOW || st == STATUS_BUFFER_TOO_SMALL {
+                // SAFETY: the header was written (BytesNeeded is its first field).
+                let need = unsafe { (*(buf.as_ptr() as *const FILE_LINKS_INFORMATION)).BytesNeeded }
+                    as usize;
+                let need = need.max(len as usize * 2);
+                if need > 1024 * 1024 {
+                    return Err(Error::other("a file's link list past 1 MiB"));
+                }
+                buf.resize(need.div_ceil(8), 0);
+                continue;
+            }
+            if st < 0 {
+                return Err(nt_err(st));
+            }
+            break;
+        }
+        // SAFETY: `buf` is initialised; read as bytes.
+        let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), buf.len() * 8) };
+        let rd = |o: usize, n: usize| -> Result<&[u8]> {
+            bytes
+                .get(o..o + n)
+                .ok_or_else(|| Error::other("a link entry past the buffer"))
+        };
+        let u32_at =
+            |o: usize| -> Result<u32> { Ok(u32::from_le_bytes(rd(o, 4)?.try_into().expect("4"))) };
+        let count = u32_at(std::mem::offset_of!(
+            FILE_LINKS_INFORMATION,
+            EntriesReturned
+        ))? as usize;
+        let mut at = std::mem::offset_of!(FILE_LINKS_INFORMATION, Entry);
+        let mut out = Vec::with_capacity(count);
+        for i in 0..count {
+            let parent = i64::from_le_bytes(
+                rd(
+                    at + std::mem::offset_of!(FILE_LINK_ENTRY_INFORMATION, ParentFileId),
+                    8,
+                )?
+                .try_into()
+                .expect("8"),
+            );
+            let units =
+                u32_at(at + std::mem::offset_of!(FILE_LINK_ENTRY_INFORMATION, FileNameLength))?
+                    as usize;
+            let raw_name = rd(
+                at + std::mem::offset_of!(FILE_LINK_ENTRY_INFORMATION, FileName),
+                units * 2,
+            )?;
+            let name: Vec<u16> = raw_name
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| u16::from_le_bytes(*b))
+                .collect();
+            let folder = open_by_id(h, parent)?;
+            let fh = folder.as_raw_handle() as HANDLE;
+            let base =
+                final_path(fh, VOLUME_NAME_DOS).or_else(|_| final_path(fh, VOLUME_NAME_GUID))?;
+            out.push(base.join(OsString::from_wide(&name)));
+            // The mutation check (never in a normal build): only the first name is read.
+            // `every_name_of_a_hard_linked_file_is_reported` must fail.
+            if cfg!(mutant_facts_first_name_only) {
+                break;
+            }
+            let next =
+                u32_at(at + std::mem::offset_of!(FILE_LINK_ENTRY_INFORMATION, NextEntryOffset))?
+                    as usize;
+            if next == 0 {
+                if i + 1 != count {
+                    return Err(Error::other("a link list shorter than its count"));
+                }
+                break;
+            }
+            at += next;
+        }
+        Ok(out)
+    }
+
+    fn open_by_id(volume_hint: BorrowedHandle<'_>, id: i64) -> Result<OwnedHandle> {
+        let d = FILE_ID_DESCRIPTOR {
+            dwSize: std::mem::size_of::<FILE_ID_DESCRIPTOR>() as u32,
+            Type: FileIdType,
+            Anonymous: FILE_ID_DESCRIPTOR_0 { FileId: id },
+        };
+        // SAFETY: a live descriptor; read-attributes only, every share mode; owned at once.
+        let h = unsafe {
+            OpenFileById(
+                volume_hint.as_raw_handle() as HANDLE,
+                &d,
+                FILE_READ_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                std::ptr::null(),
+                FILE_FLAG_BACKUP_SEMANTICS,
+            )
+        };
+        if h == INVALID_HANDLE_VALUE {
+            // SAFETY: reads this thread's last error.
+            return Err(Error::from_raw_os_error(unsafe { GetLastError() } as i32));
+        }
+        // SAFETY: a valid handle just returned, owned here.
+        Ok(unsafe { OwnedHandle::from_raw_handle(h as _) })
+    }
+
+    /// The header-plus-name buffer of a rename or link request: the structure, then the name's UTF-16, in aligned
+    /// words, at least the structure's own size (the kernel refuses a shorter length).
+    fn named_request<T>(name_at: usize, name: &[u16]) -> (Vec<u64>, usize) {
+        let bytes = (name_at + name.len() * 2).max(std::mem::size_of::<T>());
+        (vec![0u64; bytes.div_ceil(8)], bytes)
+    }
+
+    /// A hard link to `from` (in `dir`) named `to` in `to_dir`, both held folders, never replacing an existing name:
+    /// `NtSetInformationFile` (`FileLinkInformationEx`, POSIX semantics) with `RootDirectory` = `to_dir`. `from` is
+    /// opened without following a link (a reparse point is refused).
+    pub fn link(
+        dir: BorrowedHandle<'_>,
+        from: &str,
+        to_dir: BorrowedHandle<'_>,
+        to: &str,
+    ) -> std::result::Result<(), crate::Error> {
+        component(from)?;
+        component(to)?;
+        link_io(dir, from, to_dir, to).map_err(typed)
+    }
+
+    fn link_io(
+        dir: BorrowedHandle<'_>,
+        from: &str,
+        to_dir: BorrowedHandle<'_>,
+        to: &str,
+    ) -> Result<()> {
+        let t = name_w(to)?;
+        let h = nt_open(
+            dir,
+            from,
+            FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )?;
+        let (mut buf, bytes) = named_request::<FILE_LINK_INFORMATION>(
+            std::mem::offset_of!(FILE_LINK_INFORMATION, FileName),
+            &t,
+        );
+        let p = buf.as_mut_ptr() as *mut FILE_LINK_INFORMATION;
+        // SAFETY: `p` points at a zeroed, aligned buffer large enough for the header and the name.
+        unsafe {
+            // The mutation check (never in a normal build): an existing name is replaced.
+            // `a_link_never_replaces_an_existing_name` must fail.
+            (*p).Anonymous.Flags = FILE_LINK_POSIX_SEMANTICS
+                | if cfg!(mutant_link_replaces) {
+                    FILE_LINK_REPLACE_IF_EXISTS
+                } else {
+                    0
+                };
+            (*p).RootDirectory = to_dir.as_raw_handle() as HANDLE;
+            (*p).FileNameLength = (t.len() * 2) as u32;
+            std::ptr::copy_nonoverlapping(
+                t.as_ptr(),
+                std::ptr::addr_of_mut!((*p).FileName) as *mut u16,
+                t.len(),
+            );
+        }
+        set_info(raw(&h), &buf, bytes, FileLinkInformationEx)
+    }
+
+    /// Rename `from` (in `dir`) to `to` in `to_dir`, both held folders, replacing an existing `to` only when
+    /// `replace`: `FileRenameInformationEx` (POSIX semantics) with `RootDirectory` = `to_dir`. `from` is opened
+    /// without following a link.
+    pub fn rename_between(
+        dir: BorrowedHandle<'_>,
+        from: &str,
+        to_dir: BorrowedHandle<'_>,
+        to: &str,
+        replace: bool,
+    ) -> std::result::Result<(), crate::Error> {
+        component(from)?;
+        component(to)?;
+        rename_between_io(dir, from, to_dir, to, replace).map_err(typed)
+    }
+
+    fn rename_between_io(
+        dir: BorrowedHandle<'_>,
+        from: &str,
+        to_dir: BorrowedHandle<'_>,
+        to: &str,
+        replace: bool,
+    ) -> Result<()> {
+        let t = name_w(to)?;
+        let h = nt_open(
+            dir,
+            from,
+            DELETE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )?;
+        let (mut buf, bytes) = named_request::<FILE_RENAME_INFORMATION>(
+            std::mem::offset_of!(FILE_RENAME_INFORMATION, FileName),
+            &t,
+        );
+        let p = buf.as_mut_ptr() as *mut FILE_RENAME_INFORMATION;
+        // SAFETY: `p` points at a zeroed, aligned buffer large enough for the header and the name.
+        unsafe {
+            (*p).Anonymous.Flags = FILE_RENAME_POSIX_SEMANTICS
+                | if replace {
+                    FILE_RENAME_REPLACE_IF_EXISTS
+                } else {
+                    0
+                };
+            (*p).RootDirectory = to_dir.as_raw_handle() as HANDLE;
+            (*p).FileNameLength = (t.len() * 2) as u32;
+            std::ptr::copy_nonoverlapping(
+                t.as_ptr(),
+                std::ptr::addr_of_mut!((*p).FileName) as *mut u16,
+                t.len(),
+            );
+        }
+        set_info(raw(&h), &buf, bytes, FileRenameInformationEx)
+    }
+
+    fn set_info(h: HANDLE, buf: &[u64], bytes: usize, class: i32) -> Result<()> {
+        // SAFETY: an all-zero IO_STATUS_BLOCK is a valid out-parameter.
+        let mut iosb: IO_STATUS_BLOCK = unsafe { std::mem::zeroed() };
+        // SAFETY: our handle, a live out-parameter, and the live buffer of `bytes`.
+        let st =
+            unsafe { NtSetInformationFile(h, &mut iosb, buf.as_ptr().cast(), bytes as u32, class) };
+        if st < 0 {
+            return Err(nt_err(st));
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
+        use super::super::create_excl;
+        use super::*;
+        use std::os::windows::io::AsHandle;
+
+        fn scratch(name: &str) -> PathBuf {
+            let base = std::env::var_os("CARGO_TARGET_TMPDIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir);
+            let d = base.join(format!("dirfd-win-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::canonicalize(&d).unwrap()
+        }
+
+        fn plain(p: &std::path::Path) -> String {
+            p.to_string_lossy()
+                .trim_start_matches(r"\\?\")
+                .to_lowercase()
+        }
+
+        /// A file's facts: a disk file, its final paths, its identity, its one name, and a write handle's granted
+        /// mask (a read handle's has no write right).
+        #[test]
+        fn a_files_facts_are_read_from_its_handle() {
+            let d = scratch("facts");
+            std::fs::write(d.join("f.txt"), b"x").unwrap();
+            let r = std::fs::File::open(d.join("f.txt")).unwrap();
+            let f = facts(r.as_handle()).unwrap();
+            assert!(f.disk() && !f.directory() && !f.reparse_point());
+            assert_eq!(plain(f.final_dos().unwrap()), plain(&d.join("f.txt")));
+            assert!(f.final_guid().to_string_lossy().contains("Volume{"));
+            assert_eq!(f.names().len(), 1);
+            assert!(!f.grants_write(), "{:#x}", f.granted());
+            let w = std::fs::OpenOptions::new()
+                .append(true)
+                .open(d.join("f.txt"))
+                .unwrap();
+            assert!(facts(w.as_handle()).unwrap().grants_write());
+            let other = std::fs::File::open(d.join("f.txt")).unwrap();
+            let g = facts(other.as_handle()).unwrap();
+            assert_eq!(
+                (f.volume_serial(), f.file_id()),
+                (g.volume_serial(), g.file_id())
+            );
+            // a device is not a disk file
+            let nul = std::fs::File::open("NUL").unwrap();
+            assert!(!facts(nul.as_handle()).unwrap().disk());
+        }
+
+        /// Every name of a hard-linked file is reported, each as a full path. `--cfg mutant_facts_first_name_only`
+        /// must fail this.
+        #[test]
+        fn every_name_of_a_hard_linked_file_is_reported() {
+            let d = scratch("names");
+            std::fs::create_dir_all(d.join("a")).unwrap();
+            std::fs::create_dir_all(d.join("b")).unwrap();
+            std::fs::write(d.join("a").join("one"), b"x").unwrap();
+            std::fs::hard_link(d.join("a").join("one"), d.join("b").join("two")).unwrap();
+            let f = facts(
+                std::fs::File::open(d.join("a").join("one"))
+                    .unwrap()
+                    .as_handle(),
+            )
+            .unwrap();
+            let mut got: Vec<String> = f.names().iter().map(|p| plain(p)).collect();
+            got.sort();
+            assert_eq!(
+                got,
+                vec![
+                    plain(&d.join("a").join("one")),
+                    plain(&d.join("b").join("two"))
+                ]
+            );
+        }
+
+        /// A final path longer than the first buffer is reported whole. `--cfg mutant_facts_path_truncated` must
+        /// fail this.
+        #[test]
+        fn a_long_handle_path_is_reported_whole() {
+            let mut deep = scratch("long");
+            while deep.as_os_str().len() < 700 {
+                deep.push("a-folder-name-of-forty-characters-long-xx");
+            }
+            std::fs::create_dir_all(&deep).unwrap();
+            std::fs::write(deep.join("f"), b"x").unwrap();
+            let f = facts(std::fs::File::open(deep.join("f")).unwrap().as_handle()).unwrap();
+            assert_eq!(plain(f.final_dos().unwrap()), plain(&deep.join("f")));
+        }
+
+        /// A link between held folders never replaces an existing name; a new name is linked, and a rename between
+        /// held folders moves a file. `--cfg mutant_link_replaces` must fail this.
+        #[test]
+        fn a_link_never_replaces_an_existing_name() {
+            let d = scratch("link");
+            std::fs::create_dir_all(d.join("a")).unwrap();
+            std::fs::create_dir_all(d.join("b")).unwrap();
+            let held =
+                |p: &std::path::Path| crate::process::windows::resolve_explicit_dir(p).unwrap().0;
+            let (a, b) = (held(&d.join("a")), held(&d.join("b")));
+            {
+                use std::io::Write;
+                create_excl(a.as_handle(), "src", 0o600)
+                    .unwrap()
+                    .write_all(b"new")
+                    .unwrap();
+                create_excl(b.as_handle(), "taken", 0o600)
+                    .unwrap()
+                    .write_all(b"old")
+                    .unwrap();
+            }
+            link(a.as_handle(), "src", b.as_handle(), "fresh").unwrap();
+            assert_eq!(std::fs::read(d.join("b").join("fresh")).unwrap(), b"new");
+            assert!(link(a.as_handle(), "src", b.as_handle(), "taken").is_err());
+            assert_eq!(
+                std::fs::read(d.join("b").join("taken")).unwrap(),
+                b"old",
+                "never replaced"
+            );
+            assert!(
+                matches!(
+                    link(a.as_handle(), "src", b.as_handle(), "x\\y"),
+                    Err(crate::Error::Refused(_))
+                ),
+                "one component only: a typed refusal"
+            );
+            assert!(
+                matches!(
+                    rename_between(a.as_handle(), "..", b.as_handle(), "moved", false),
+                    Err(crate::Error::Refused(_))
+                ),
+                "one component only: a typed refusal"
+            );
+            assert!(matches!(
+                link(a.as_handle(), "src", b.as_handle(), "taken"),
+                Err(crate::Error::Os(_))
+            ));
+            rename_between(a.as_handle(), "src", b.as_handle(), "moved", false).unwrap();
+            assert!(!d.join("a").join("src").exists());
+            assert_eq!(std::fs::read(d.join("b").join("moved")).unwrap(), b"new");
+            assert!(rename_between(b.as_handle(), "moved", b.as_handle(), "taken", false).is_err());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

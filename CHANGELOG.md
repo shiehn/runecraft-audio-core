@@ -2,6 +2,29 @@
 
 Runecraft is pre-1.0: a minor release may change the public API. Each such change is listed here.
 
+## 0.4.0
+
+### Added
+
+- `runecraft_ipc::dirfd::windows` (Windows only; a Windows extension module that may change in 0.x): `facts` (an
+  open handle's `Facts`, read from the handle itself: disk or not, folder, reparse point, its final paths in the
+  drive-letter and volume-GUID forms, its volume serial and file id, every name it has, its granted access and
+  `grants_write`), `link` (a handle-relative hard link that never replaces an existing name) and `rename_between`
+  (a rename between two held folders). `Facts` is `#[non_exhaustive]` with accessors; every call returns the
+  crate's `Error` (`Refused` with the reason, `Os` with the OS code).
+- Windows: a hub set's ring groups share one waiter-slot table, so a waiter's event serves it in every group
+  (no public API change).
+
+### Changed
+
+- CI: the Windows job also runs the tests of `runecraft-rt`.
+
+### Fixed
+
+- `runecraft-ipc` on Linux: a doorbell `wait_timeout` with no ring returned `TimedOut` after one 1 ms sleep,
+  whatever its timeout; it now polls the shared word every 1 ms until the word changes (`Woken`) or the timeout
+  passes (`TimedOut`), and is never `TimedOut` before its deadline.
+
 ## 0.3.0
 
 ### Added

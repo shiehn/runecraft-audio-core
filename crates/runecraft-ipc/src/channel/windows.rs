@@ -1248,6 +1248,26 @@ pub fn take_child_end() -> Option<ChildEnd> {
 mod tests {
     use super::*;
 
+    /// A pipe name someone created first (a squatter) refuses our create: never a second instance of it. (Both the
+    /// first-instance flag and the one-instance limit refuse it, so neither alone has a mutant that behaviour can
+    /// tell apart.)
+    #[test]
+    fn a_squatted_pipe_name_refuses_our_create() {
+        let name = OsString::from(format!(r"\\.\pipe\squat-test-{}", std::process::id()));
+        let sddl = pipe_sddl(&my_sid().unwrap(), None).unwrap();
+        let first = create_pipe(&name, &sddl).expect("the squatter's instance");
+        let ours = create_pipe(&name, &sddl);
+        assert!(
+            ours.is_err(),
+            "a second instance of a squatted name was created"
+        );
+        drop(first);
+        assert!(
+            create_pipe(&name, &sddl).is_ok(),
+            "the name is free again once the squatter is gone"
+        );
+    }
+
     fn rec(header: [u8; 8], objs: &[[u8; 16]], payload: &[u8]) -> Vec<u8> {
         let mut v = header.to_vec();
         for o in objs {

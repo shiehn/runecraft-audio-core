@@ -202,17 +202,40 @@ pub(super) struct Hub {
     mask_off: usize,
     /// A member of a hub set: its section travels once with the set, so an endpoint carries only its event.
     in_set: bool,
+    /// The waiters' events. A hub of its own has its own; the groups of a hub set share one table, so a waiter's
+    /// slot and event are the same in every group (a waiter that moves to another group waits there with them).
+    slots: Arc<Slots>,
+}
+
+/// The per-slot events of a hub, or of every group of a hub set.
+pub(super) struct Slots {
     /// Each slot's event, as a raw value (null: none yet); written before the slot's `owned` bit.
     events: [AtomicPtr<core::ffi::c_void>; FAN_SLOTS as usize],
-    /// The slots this process holds an event for: the ring signals only these.
+    /// The slots this process holds an event for: the ring signals only these (and, in a group, only those the
+    /// group's own mask registers).
     owned: AtomicU64,
-    /// The events, owned (an event is never closed while its hub lives: a waker or an endpoint may name it).
+    /// The events, owned (an event is never closed while a hub sharing them lives: a waker or an endpoint may name
+    /// it).
     keep: Mutex<Vec<OwnedHandle>>,
+}
+
+impl Slots {
+    fn new() -> Arc<Slots> {
+        Arc::new(Slots {
+            events: std::array::from_fn(|_| AtomicPtr::new(std::ptr::null_mut())),
+            owned: AtomicU64::new(0),
+            keep: Mutex::new(Vec::new()),
+        })
+    }
 }
 
 impl std::fmt::Debug for Hub {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Hub(owned {:#x})", self.owned.load(Ordering::Relaxed))
+        write!(
+            f,
+            "Hub(owned {:#x})",
+            self.slots.owned.load(Ordering::Relaxed)
+        )
     }
 }
 
@@ -225,18 +248,22 @@ static OPENED: Mutex<Vec<Weak<Hub>>> = Mutex::new(Vec::new());
 
 impl Hub {
     fn new(section: OwnedHandle, view: Mapping) -> Hub {
-        Hub::shared(section, Arc::new(view), 0, false)
+        Hub::shared(section, Arc::new(view), 0, false, Slots::new())
     }
 
-    fn shared(section: OwnedHandle, view: Arc<Mapping>, mask_off: usize, in_set: bool) -> Hub {
+    fn shared(
+        section: OwnedHandle,
+        view: Arc<Mapping>,
+        mask_off: usize,
+        in_set: bool,
+        slots: Arc<Slots>,
+    ) -> Hub {
         Hub {
             section,
             view,
             mask_off,
             in_set,
-            events: std::array::from_fn(|_| AtomicPtr::new(std::ptr::null_mut())),
-            owned: AtomicU64::new(0),
-            keep: Mutex::new(Vec::new()),
+            slots,
         }
     }
 
@@ -286,10 +313,11 @@ impl Hub {
     /// waiter still blocked on it is never left on a closed handle). Returns the value the slot now signals.
     fn hold(&self, slot: u8, ev: OwnedHandle) -> HANDLE {
         let mut keep = self
+            .slots
             .keep
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let cur = self.events[slot as usize].load(Ordering::Acquire);
+        let cur = self.slots.events[slot as usize].load(Ordering::Acquire);
         if !cur.is_null()
             && let Some(old) = keep.iter().find(|k| k.as_raw_handle() == cur)
             && same_object(old, &ev)
@@ -298,14 +326,14 @@ impl Hub {
         }
         let v = raw(&ev);
         keep.push(ev);
-        self.events[slot as usize].store(v, Ordering::Release);
-        self.owned.fetch_or(1u64 << slot, Ordering::Release);
+        self.slots.events[slot as usize].store(v, Ordering::Release);
+        self.slots.owned.fetch_or(1u64 << slot, Ordering::Release);
         v
     }
 
     /// `slot`'s event, created on first use (the host side's endpoint).
     fn event_for(&self, slot: u8) -> io::Result<HANDLE> {
-        let cur = self.events[slot as usize].load(Ordering::Acquire);
+        let cur = self.slots.events[slot as usize].load(Ordering::Acquire);
         if !cur.is_null() {
             return Ok(cur);
         }
@@ -318,12 +346,12 @@ impl Hub {
     #[inline]
     fn fan(&self) -> Result<(), WakeError> {
         let mut bits =
-            self.mask().fetch_or(0, Ordering::AcqRel) & self.owned.load(Ordering::Acquire);
+            self.mask().fetch_or(0, Ordering::AcqRel) & self.slots.owned.load(Ordering::Acquire);
         let mut r = Ok(());
         while bits != 0 {
             let slot = bits.trailing_zeros() as usize;
             bits &= bits - 1;
-            let ev = self.events[slot].load(Ordering::Acquire);
+            let ev = self.slots.events[slot].load(Ordering::Acquire);
             if let Err(e) = set(ev) {
                 r = r.and(Err(e));
             }
@@ -524,13 +552,10 @@ impl super::Doorbell {
     }
 
     /// The OS objects the peer's [`super::Doorbell::from_transferables`] needs, to send beside the mapping: `One` its
-    /// event, `FanOut` the ring group's mask section (each endpoint's event travels with the endpoint).
+    /// event, `FanOut` the ring group's mask section (each endpoint's event travels with the endpoint). A hub set's
+    /// doorbell gives the set's section, which [`super::HubSet::from_transferables`] takes: any one member's opens
+    /// the whole set.
     pub fn transferables(&self) -> io::Result<Vec<Transferable>> {
-        if let Bell::FanOut(h) = &self.os
-            && h.in_set
-        {
-            return Ok(Vec::new()); // a hub set's member: the set's section travels with the set
-        }
         let dup = match &self.os {
             Bell::One(ev) => Transferable::from_os(
                 crate::channel::windows::duplicate_here(ev)?,
@@ -572,6 +597,7 @@ impl super::Doorbell {
             let ev = h.event_for(slot)?;
             let ev = {
                 let keep = h
+                    .slots
                     .keep
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -631,12 +657,19 @@ pub(super) struct HubSetOs {
     hubs: Vec<Arc<Hub>>,
 }
 
-/// One hub per group over the set's view, the group's mask at `8 + 8 x group`.
+/// One hub per group over the set's view, the group's mask at `8 + 8 x group`, every group sharing one slot table.
 fn set_hubs(section: &OwnedHandle, view: Arc<Mapping>, groups: u8) -> io::Result<Vec<Arc<Hub>>> {
+    let slots = Slots::new();
     (0..usize::from(groups))
         .map(|g| {
             let dup = crate::channel::windows::duplicate_here(section)?;
-            Ok(Arc::new(Hub::shared(dup, view.clone(), 8 + 8 * g, true)))
+            Ok(Arc::new(Hub::shared(
+                dup,
+                view.clone(),
+                8 + 8 * g,
+                true,
+                slots.clone(),
+            )))
         })
         .collect()
 }
@@ -877,7 +910,7 @@ impl FanOutEndpoint {
     pub fn wait(&self, word: &AtomicU64, seen: u64, deadline: Option<Instant>) -> sync::Waited {
         match &self.os.0 {
             Some((hub, slot)) => {
-                let ev = hub.events[*slot].load(Ordering::Acquire);
+                let ev = hub.slots.events[*slot].load(Ordering::Acquire);
                 hub.wait(self.slot, ev, word, seen, deadline)
             }
             None => poll_word(word, seen, deadline),
@@ -906,9 +939,14 @@ pub(super) mod tests {
     fn a_hub_set_travels_as_one_section_and_its_header_is_checked() {
         let (set, mut objs) = HubSet::create(4).unwrap();
         assert_eq!(objs.len(), 1, "one section for every group");
-        assert!(
-            set.doorbell(3).unwrap().transferables().unwrap().is_empty(),
-            "the set's section is what travels"
+        // any member's objects are the set's section: they open the whole set
+        let again = set.doorbell(3).unwrap().transferables().unwrap();
+        assert_eq!(again.len(), 1);
+        assert_eq!(
+            HubSet::from_transferables(4, &mut { again })
+                .unwrap()
+                .groups(),
+            4
         );
         assert_eq!(
             set.doorbell(4).unwrap_err().kind(),
@@ -949,8 +987,9 @@ pub(super) mod tests {
         let child = HubSet::from_transferables(4, &mut objs).unwrap();
         let word = Arc::new(AtomicU64::new(0));
         let mut eps = Vec::new();
-        for g in [1u8, 2] {
-            let (_e, mut o) = set.doorbell(g).unwrap().endpoint(0).unwrap();
+        // A waiter's slot is the page's, not the group's: two waiters, two slots.
+        for (g, slot) in [(1u8, 0u8), (2, 1)] {
+            let (_e, mut o) = set.doorbell(g).unwrap().endpoint(slot).unwrap();
             assert_eq!(
                 o.len(),
                 1,
@@ -960,7 +999,7 @@ pub(super) mod tests {
                 child
                     .doorbell(g)
                     .unwrap()
-                    .receive_endpoint(0, &mut o)
+                    .receive_endpoint(slot, &mut o)
                     .unwrap(),
             );
         }
@@ -1011,6 +1050,50 @@ pub(super) mod tests {
         );
     }
 
+    /// The groups of a hub set share one slot table: a waiter whose event came with one group's endpoint waits in
+    /// another group with the same slot and event (a chain moved to another ring group needs no new object), and
+    /// then only the new group's ring wakes it.
+    #[test]
+    fn a_waiter_moves_to_another_group_with_its_slot_and_event() {
+        let (set, mut objs) = HubSet::create(4).unwrap();
+        let child = HubSet::from_transferables(4, &mut objs).unwrap();
+        let (_e, mut o) = set.doorbell(1).unwrap().endpoint(5).unwrap();
+        let first = child
+            .doorbell(1)
+            .unwrap()
+            .receive_endpoint(5, &mut o)
+            .unwrap();
+        // the move: group 2's endpoint for the same slot, on both sides, with no object received
+        let (moved, extra) = child.doorbell(2).unwrap().endpoint(5).unwrap();
+        let (_h, host_extra) = set.doorbell(2).unwrap().endpoint(5).unwrap();
+        let ev = |e: &FanOutEndpoint| {
+            e.os.0
+                .as_ref()
+                .map(|(h, s)| h.slots.events[*s].load(Ordering::Acquire))
+        };
+        assert_eq!(ev(&moved), ev(&first), "the child's slot keeps its event");
+        drop((extra, host_extra, first));
+        let word = Arc::new(AtomicU64::new(0));
+        let w = word.clone();
+        let t = std::thread::spawn(move || {
+            let t0 = Instant::now();
+            let r1 = moved.wait(&w, 0, Some(t0 + Duration::from_millis(300)));
+            let r2 = moved.wait(&w, 0, Some(Instant::now() + Duration::from_secs(5)));
+            (r1, r2)
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        set.doorbell(1).unwrap().waker(&word).wake().unwrap(); // the old group: not heard
+        std::thread::sleep(Duration::from_millis(400));
+        set.doorbell(2).unwrap().waker(&word).wake().unwrap(); // the new group: heard
+        let (r1, r2) = t.join().unwrap();
+        assert_eq!(
+            r1,
+            sync::Waited::TimedOut,
+            "the old group's ring is not the new group's"
+        );
+        assert_eq!(r2, sync::Waited::Woken);
+    }
+
     /// A failed wait (a broken handle) is counted with its OS error and read as a timeout, after a 1 ms sleep (never a
     /// spin), even with no deadline. `--cfg mutant_wait_failed_ignored` must fail this.
     #[test]
@@ -1045,7 +1128,11 @@ pub(super) mod tests {
         let Bell::FanOut(h) = &d.os else {
             unreachable!()
         };
-        assert_eq!(h.owned.load(Ordering::Acquire), 0, "nothing registered");
+        assert_eq!(
+            h.slots.owned.load(Ordering::Acquire),
+            0,
+            "nothing registered"
+        );
         let w = AtomicU64::new(1);
         assert_eq!(
             e.wait(&w, 1, Some(Instant::now() + Duration::from_millis(30))),
@@ -1263,7 +1350,7 @@ pub(super) mod tests {
         );
         let _ = hub.endpoint(3).unwrap();
         assert_eq!(hub.waker(&word).ring(2), Ok(()), "only slot 3 is signalled");
-        assert_eq!(h.owned.load(Ordering::Acquire), 1 << 3);
+        assert_eq!(h.slots.owned.load(Ordering::Acquire), 1 << 3);
     }
 
     /// Slot 63 is the last; a 65th waiter (slot 64) is `TooManyWaiters` and nothing is registered; a received slot
@@ -1277,13 +1364,13 @@ pub(super) mod tests {
         let Bell::FanOut(h) = &d.os else {
             unreachable!()
         };
-        let before = h.owned.load(Ordering::Acquire);
+        let before = h.slots.owned.load(Ordering::Acquire);
         assert_eq!(
             d.endpoint(FAN_SLOTS).unwrap_err(),
             TooManyWaiters { slot: 64 }
         );
         assert_eq!(
-            h.owned.load(Ordering::Acquire),
+            h.slots.owned.load(Ordering::Acquire),
             before,
             "nothing registered"
         );
@@ -1317,7 +1404,7 @@ pub(super) mod tests {
             unreachable!()
         };
         assert_eq!(
-            hub.keep.lock().unwrap().len(),
+            hub.slots.keep.lock().unwrap().len(),
             1,
             "the same event, held once"
         );

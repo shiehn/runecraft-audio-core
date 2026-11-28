@@ -210,16 +210,16 @@ the same section. A supervisor of a helper process uses `runecraft-ipc`: an unli
 
 | Part | macOS | Linux | Windows |
 |---|---|---|---|
-| Shared contracts | yes | yes, tested in CI | yes, compile-checked in CI from this release |
-| Realtime safety | yes, used daily on Apple silicon | yes: memory locking, stack bounds and the flush-to-zero scope, tested in CI | code paths exist for memory locking, stack bounds and the flush-to-zero scope; compile-checked in CI from this release |
-| Process isolation | yes: spawn, process-group kill, parent-death watch | spawn, process-group kill and parent-death watch, tested in CI; **no OS sandbox for the child yet** | spawn in a job object, an AppContainer sandbox with no capabilities, a named-pipe channel: code paths exist and pass on a Windows machine; built in CI from this release |
-| Doorbell (cross-process wake) | yes: a kernel wait on a shared word | **a 1 ms polling fallback** (`ring` does nothing and `wait` sleeps 1 ms): correct, not low-latency | event objects, one per ring group: code paths exist and pass on a Windows machine; built in CI from this release |
-| Logging | yes | yes, tested in CI | pointer files for the current and previous log: code paths exist and pass on a Windows machine; built in CI from this release |
+| Shared contracts | yes | yes, tested in CI | yes, compile-checked in CI |
+| Realtime safety | yes, used daily on Apple silicon | yes: memory locking, stack bounds and the flush-to-zero scope, tested in CI | code paths exist for memory locking, stack bounds and the flush-to-zero scope, and pass on a Windows machine; tested in CI |
+| Process isolation | yes: spawn, process-group kill, parent-death watch | spawn, process-group kill and parent-death watch, tested in CI; **no OS sandbox for the child yet** | spawn in a job object, an AppContainer sandbox with no capabilities, a named-pipe channel: code paths exist and pass on a Windows machine; tested in CI |
+| Doorbell (cross-process wake) | yes: a kernel wait on a shared word | **a 1 ms polling fallback** (`ring` does nothing, and `wait` polls the shared word every 1 ms until it changes or its timeout passes): correct, not low-latency | event objects, one per ring group: code paths exist and pass on a Windows machine; tested in CI |
+| Logging | yes | yes, tested in CI | pointer files for the current and previous log: code paths exist and pass on a Windows machine; tested in CI |
 
 The tests of the whole workspace pass on macOS (Apple silicon) and on Linux (x86_64), where CI runs them on every
-push. On Windows (x86_64), the tests of runecraft-ipc and runecraft-log pass; from this release the Windows CI job runs
-those two crates' tests and compile-checks the rest of the workspace. The tests of runecraft-rt and
-runecraft-contracts are not yet run on Windows.
+push. On Windows (x86_64), the tests of runecraft-ipc, runecraft-log and runecraft-rt pass; the Windows CI job runs
+those three crates' tests and compile-checks the rest of the workspace. The tests of runecraft-contracts are not yet
+run on Windows; running them there is planned for 0.5.
 
 macOS is where the code is exercised day to day. On Linux, the doorbell's kernel wait and an OS sandbox for the child
 process are not built yet. The contracts are pure Rust, so they are a natural first candidate for a WebAssembly build;
@@ -258,9 +258,9 @@ replaced by another crate or by your own code.
 
 | Component | Repository | Role | Status |
 |---|---|---|---|
-| [Runecraft](https://signalsandsorcery.com/components/runecraft-audio-core/) | [runecraft-audio-core](https://github.com/shiehn/runecraft-audio-core) | Shared contracts, realtime safety, process isolation and realtime-safe logging: the floor every other component stands on | Available (0.3, macOS) |
-| [Orrery](https://signalsandsorcery.com/components/orrery-musical-time/) | [orrery-musical-time](https://github.com/shiehn/orrery-musical-time) | Tempo and meter, transports, bar, beat and sample maths, timed MIDI | Available (0.3, macOS) |
-| [Summoner](https://signalsandsorcery.com/components/summoner-plugin-host/) | [summoner-plugin-host](https://github.com/shiehn/summoner-plugin-host) | Out-of-process VST3 and Audio Unit plugin hosting with crash isolation | Available (0.3, macOS) |
+| [Runecraft](https://signalsandsorcery.com/components/runecraft-audio-core/) | [runecraft-audio-core](https://github.com/shiehn/runecraft-audio-core) | Shared contracts, realtime safety, process isolation and realtime-safe logging: the floor every other component stands on | Available (0.4, macOS) |
+| [Orrery](https://signalsandsorcery.com/components/orrery-musical-time/) | [orrery-musical-time](https://github.com/shiehn/orrery-musical-time) | Tempo and meter, transports, bar, beat and sample maths, timed MIDI | Available (0.4, macOS) |
+| [Summoner](https://signalsandsorcery.com/components/summoner-plugin-host/) | [summoner-plugin-host](https://github.com/shiehn/summoner-plugin-host) | Out-of-process VST3 and Audio Unit plugin hosting with crash isolation | Available (0.4, macOS) |
 | [Aethergate](https://signalsandsorcery.com/components/aethergate-audio-platform/) | [aethergate-audio-platform](https://github.com/shiehn/aethergate-audio-platform) | Audio devices (cpal, CoreAudio, a fake device for tests) and shared-memory meters | Planned |
 | [Leyline](https://signalsandsorcery.com/components/leyline-audio-graph/) | [leyline-audio-graph](https://github.com/shiehn/leyline-audio-graph) | A realtime audio graph with delay compensation, and a compiler from an edit model to a graph | Planned |
 | [Cantrips](https://signalsandsorcery.com/components/cantrips-audio-dsp/) | [cantrips-audio-dsp](https://github.com/shiehn/cantrips-audio-dsp) | Built-in mixer DSP: sampler, fader, pan, meters, compressor | Planned |
