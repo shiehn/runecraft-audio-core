@@ -1,0 +1,11 @@
+# The doorbell runs on the audio callback; no code of this crate
+# writes to stderr or stdout except through an explicit, reasoned allow (control side). The macros
+# safe_eprintln! / safe_println! expand to runecraft_rt::stderr::{err,out}: an OS lock and a syscall (N1).
+# This file replaces the workspace clippy.toml for this crate, so it repeats its line.
+allow-print-in-tests = true
+disallowed-methods = [
+    { path = "runecraft_rt::stderr::err", reason = "N1: safe_eprintln! locks and writes" },
+    { path = "runecraft_rt::stderr::out", reason = "N1: safe_println! locks and writes" },
+    { path = "std::io::stderr", reason = "N1: locks and writes" },
+    { path = "std::io::stdout", reason = "N1: locks and writes" },
+]

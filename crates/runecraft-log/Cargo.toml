@@ -1,0 +1,39 @@
+[package]
+name = "runecraft-log"
+description = "An opt-in diagnostic log: one level word, a bounded non-realtime queue, per-thread realtime rings, one drainer thread, JSON Lines, rotation and caps; every word it writes comes from the application's vocabulary"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No third-party code on macOS: the realtime ring is runecraft-rt's `handoff::ring`, every OS call runecraft-rt's or
+# runecraft-ipc's (the folder-descriptor calls, flock, getentropy, CommonCrypto's SHA-256).
+[dependencies]
+runecraft-contracts.workspace = true
+runecraft-rt.workspace = true
+runecraft-ipc.workspace = true
+
+# The name hash's SHA-256 is CommonCrypto (runecraft_ipc::digest) on macOS, `sha2` elsewhere.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+sha2.workspace = true
+
+[dev-dependencies]
+# A deliberate realtime violation `_exit`s 113 instead of aborting (tests/rt_alloc.rs).
+runecraft-rt = { workspace = true, features = ["lab-death"] }
+# Tests only: every written line must parse as JSON.
+serde_json.workspace = true
+
+# The mutation checks (RUSTFLAGS="--cfg <mutant>" in a separate target dir; never in a normal build):
+# - mutant_rt_log_formats: `RtLog::event` formats its record on the realtime thread (an allocation); tests/rt_alloc.rs
+#   must then fail (the guard's exit 113);
+# - mutant_drainer_thread_literal: the re-entry guard compares the thread's name with a literal instead of the
+#   installed vocabulary's; tests/vocab_thread.rs must then fail;
+# - mutant_adopt_skips_pinned_words: `adopt_areas` does not compare the pinned words; tests/adopt.rs must then fail;
+# - mutant_crash_diag_rotation_unwired: a rotation does not call `Config::on_file`; the crash-line tests must then fail.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(mutant_rt_log_formats)", "cfg(mutant_drainer_thread_literal)", "cfg(mutant_adopt_skips_pinned_words)", "cfg(mutant_crash_diag_rotation_unwired)"] }
+
+# The README quick start (tests/readme.rs checks the README shows it byte for byte); `cargo test` runs it.
+[[example]]
+name = "runecraft_log_quickstart"
+test = true

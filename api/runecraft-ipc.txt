@@ -1,0 +1,410 @@
+# The public API of runecraft-ipc (tools/public-api.py; rustdoc JSON format_version 61, target aarch64-apple-darwin).
+# Regenerate: tools/public-api.py gen runecraft-ipc; check: tools/public-api.py check.
+#[doc(hidden)] pub fn runecraft_ipc::process::EntryParent::changed(self) -> bool
+#[non_exhaustive] pub enum runecraft_ipc::Error
+#[non_exhaustive] pub enum runecraft_ipc::bridge::DoorbellKind
+#[non_exhaustive] pub enum runecraft_ipc::process::ChildExit
+#[non_exhaustive] pub enum runecraft_ipc::process::GroupKillError
+#[non_exhaustive] pub struct runecraft_ipc::bridge::MachMessage
+#[non_exhaustive] pub struct runecraft_ipc::bridge::TooManyWaiters
+#[non_exhaustive] pub struct runecraft_ipc::dirfd::Entry
+#[non_exhaustive] pub struct runecraft_ipc::process::ProcInfo
+#[non_exhaustive] pub struct runecraft_ipc::process::Spawn<'a>
+#[non_exhaustive] pub struct runecraft_ipc::uds::PeerCred
+impl core::clone::Clone for runecraft_ipc::Error
+impl core::clone::Clone for runecraft_ipc::bridge::DoorbellKind
+impl core::clone::Clone for runecraft_ipc::bridge::TooManyWaiters
+impl core::clone::Clone for runecraft_ipc::bridge::WakeError
+impl core::clone::Clone for runecraft_ipc::bridge::sync::Waited
+impl core::clone::Clone for runecraft_ipc::channel::Access
+impl core::clone::Clone for runecraft_ipc::channel::RecvStatus
+impl core::clone::Clone for runecraft_ipc::digest::Sha256
+impl core::clone::Clone for runecraft_ipc::dirfd::Entry
+impl core::clone::Clone for runecraft_ipc::process::ChildExit
+impl core::clone::Clone for runecraft_ipc::process::EntryParent
+impl core::clone::Clone for runecraft_ipc::process::GroupKillError
+impl core::clone::Clone for runecraft_ipc::process::ProcInfo
+impl core::clone::Clone for runecraft_ipc::uds::PeerCred
+impl core::clone::TrivialClone for runecraft_ipc::bridge::DoorbellKind
+impl core::clone::TrivialClone for runecraft_ipc::bridge::TooManyWaiters
+impl core::clone::TrivialClone for runecraft_ipc::bridge::WakeError
+impl core::clone::TrivialClone for runecraft_ipc::bridge::sync::Waited
+impl core::clone::TrivialClone for runecraft_ipc::channel::Access
+impl core::clone::TrivialClone for runecraft_ipc::channel::RecvStatus
+impl core::clone::TrivialClone for runecraft_ipc::dirfd::Entry
+impl core::clone::TrivialClone for runecraft_ipc::process::ChildExit
+impl core::clone::TrivialClone for runecraft_ipc::process::EntryParent
+impl core::clone::TrivialClone for runecraft_ipc::process::GroupKillError
+impl core::clone::TrivialClone for runecraft_ipc::process::ProcInfo
+impl core::clone::TrivialClone for runecraft_ipc::uds::PeerCred
+impl core::cmp::Eq for runecraft_ipc::Error
+impl core::cmp::Eq for runecraft_ipc::bridge::DoorbellKind
+impl core::cmp::Eq for runecraft_ipc::bridge::TooManyWaiters
+impl core::cmp::Eq for runecraft_ipc::bridge::WakeError
+impl core::cmp::Eq for runecraft_ipc::bridge::sync::Waited
+impl core::cmp::Eq for runecraft_ipc::channel::Access
+impl core::cmp::Eq for runecraft_ipc::channel::RecvStatus
+impl core::cmp::Eq for runecraft_ipc::dirfd::Entry
+impl core::cmp::Eq for runecraft_ipc::process::ChildExit
+impl core::cmp::Eq for runecraft_ipc::process::EntryParent
+impl core::cmp::Eq for runecraft_ipc::process::GroupKillError
+impl core::cmp::Eq for runecraft_ipc::process::ProcInfo
+impl core::cmp::Eq for runecraft_ipc::uds::PeerCred
+impl core::cmp::PartialEq for runecraft_ipc::Error
+impl core::cmp::PartialEq for runecraft_ipc::bridge::DoorbellKind
+impl core::cmp::PartialEq for runecraft_ipc::bridge::TooManyWaiters
+impl core::cmp::PartialEq for runecraft_ipc::bridge::WakeError
+impl core::cmp::PartialEq for runecraft_ipc::bridge::sync::Waited
+impl core::cmp::PartialEq for runecraft_ipc::channel::Access
+impl core::cmp::PartialEq for runecraft_ipc::channel::RecvStatus
+impl core::cmp::PartialEq for runecraft_ipc::dirfd::Entry
+impl core::cmp::PartialEq for runecraft_ipc::process::ChildExit
+impl core::cmp::PartialEq for runecraft_ipc::process::EntryParent
+impl core::cmp::PartialEq for runecraft_ipc::process::GroupKillError
+impl core::cmp::PartialEq for runecraft_ipc::process::ProcInfo
+impl core::cmp::PartialEq for runecraft_ipc::uds::PeerCred
+impl core::convert::From<runecraft_ipc::Error> for alloc::string::String
+impl core::default::Default for runecraft_ipc::digest::Sha256
+impl core::error::Error for runecraft_ipc::Error
+impl core::error::Error for runecraft_ipc::bridge::TooManyWaiters
+impl core::error::Error for runecraft_ipc::bridge::WakeError
+impl core::error::Error for runecraft_ipc::process::GroupKillError
+impl core::fmt::Debug for runecraft_ipc::Error
+impl core::fmt::Debug for runecraft_ipc::bridge::Doorbell
+impl core::fmt::Debug for runecraft_ipc::bridge::DoorbellKind
+impl core::fmt::Debug for runecraft_ipc::bridge::FanOutEndpoint
+impl core::fmt::Debug for runecraft_ipc::bridge::MachMessage
+impl core::fmt::Debug for runecraft_ipc::bridge::MachReceive
+impl core::fmt::Debug for runecraft_ipc::bridge::MachSend
+impl core::fmt::Debug for runecraft_ipc::bridge::Mapping
+impl core::fmt::Debug for runecraft_ipc::bridge::TooManyWaiters
+impl core::fmt::Debug for runecraft_ipc::bridge::WakeError
+impl core::fmt::Debug for runecraft_ipc::bridge::sync::Waited
+impl core::fmt::Debug for runecraft_ipc::channel::Access
+impl core::fmt::Debug for runecraft_ipc::channel::ChanRx
+impl core::fmt::Debug for runecraft_ipc::channel::ChanTx
+impl core::fmt::Debug for runecraft_ipc::channel::ChildEnd
+impl core::fmt::Debug for runecraft_ipc::channel::ParentEnd
+impl core::fmt::Debug for runecraft_ipc::channel::RecvStatus
+impl core::fmt::Debug for runecraft_ipc::channel::Transferable
+impl core::fmt::Debug for runecraft_ipc::dirfd::Entry
+impl core::fmt::Debug for runecraft_ipc::process::Child
+impl core::fmt::Debug for runecraft_ipc::process::ChildExit
+impl core::fmt::Debug for runecraft_ipc::process::EntryParent
+impl core::fmt::Debug for runecraft_ipc::process::ExitWaiter
+impl core::fmt::Debug for runecraft_ipc::process::GroupKillError
+impl core::fmt::Debug for runecraft_ipc::process::GroupLeader
+impl core::fmt::Debug for runecraft_ipc::process::ProcInfo
+impl core::fmt::Debug for runecraft_ipc::uds::PeerCred
+impl core::fmt::Display for runecraft_ipc::Error
+impl core::fmt::Display for runecraft_ipc::bridge::TooManyWaiters
+impl core::fmt::Display for runecraft_ipc::bridge::WakeError
+impl core::fmt::Display for runecraft_ipc::process::ChildExit
+impl core::fmt::Display for runecraft_ipc::process::GroupKillError
+impl core::marker::Copy for runecraft_ipc::bridge::DoorbellKind
+impl core::marker::Copy for runecraft_ipc::bridge::TooManyWaiters
+impl core::marker::Copy for runecraft_ipc::bridge::WakeError
+impl core::marker::Copy for runecraft_ipc::bridge::sync::Waited
+impl core::marker::Copy for runecraft_ipc::channel::Access
+impl core::marker::Copy for runecraft_ipc::channel::RecvStatus
+impl core::marker::Copy for runecraft_ipc::dirfd::Entry
+impl core::marker::Copy for runecraft_ipc::process::ChildExit
+impl core::marker::Copy for runecraft_ipc::process::EntryParent
+impl core::marker::Copy for runecraft_ipc::process::GroupKillError
+impl core::marker::Copy for runecraft_ipc::process::ProcInfo
+impl core::marker::Copy for runecraft_ipc::uds::PeerCred
+impl core::marker::Send for runecraft_ipc::Error
+impl core::marker::Send for runecraft_ipc::bridge::Doorbell
+impl core::marker::Send for runecraft_ipc::bridge::DoorbellKind
+impl core::marker::Send for runecraft_ipc::bridge::FanOutEndpoint
+impl core::marker::Send for runecraft_ipc::bridge::MachMessage
+impl core::marker::Send for runecraft_ipc::bridge::MachReceive
+impl core::marker::Send for runecraft_ipc::bridge::MachSend
+impl core::marker::Send for runecraft_ipc::bridge::Mapping
+impl core::marker::Send for runecraft_ipc::bridge::TooManyWaiters
+impl core::marker::Send for runecraft_ipc::bridge::WakeError
+impl core::marker::Send for runecraft_ipc::bridge::sync::Waited
+impl core::marker::Send for runecraft_ipc::channel::Access
+impl core::marker::Send for runecraft_ipc::channel::ChanRx
+impl core::marker::Send for runecraft_ipc::channel::ChanTx
+impl core::marker::Send for runecraft_ipc::channel::ChildEnd
+impl core::marker::Send for runecraft_ipc::channel::ParentEnd
+impl core::marker::Send for runecraft_ipc::channel::RecvStatus
+impl core::marker::Send for runecraft_ipc::channel::Transferable
+impl core::marker::Send for runecraft_ipc::digest::Sha256
+impl core::marker::Send for runecraft_ipc::dirfd::Entry
+impl core::marker::Send for runecraft_ipc::process::Child
+impl core::marker::Send for runecraft_ipc::process::ChildExit
+impl core::marker::Send for runecraft_ipc::process::EntryParent
+impl core::marker::Send for runecraft_ipc::process::ExitWaiter
+impl core::marker::Send for runecraft_ipc::process::GroupKillError
+impl core::marker::Send for runecraft_ipc::process::GroupLeader
+impl core::marker::Send for runecraft_ipc::process::ProcInfo
+impl core::marker::Send for runecraft_ipc::uds::PeerCred
+impl core::marker::Sync for runecraft_ipc::Error
+impl core::marker::Sync for runecraft_ipc::bridge::Doorbell
+impl core::marker::Sync for runecraft_ipc::bridge::DoorbellKind
+impl core::marker::Sync for runecraft_ipc::bridge::FanOutEndpoint
+impl core::marker::Sync for runecraft_ipc::bridge::MachMessage
+impl core::marker::Sync for runecraft_ipc::bridge::MachReceive
+impl core::marker::Sync for runecraft_ipc::bridge::MachSend
+impl core::marker::Sync for runecraft_ipc::bridge::Mapping
+impl core::marker::Sync for runecraft_ipc::bridge::TooManyWaiters
+impl core::marker::Sync for runecraft_ipc::bridge::WakeError
+impl core::marker::Sync for runecraft_ipc::bridge::sync::Waited
+impl core::marker::Sync for runecraft_ipc::channel::Access
+impl core::marker::Sync for runecraft_ipc::channel::ChanRx
+impl core::marker::Sync for runecraft_ipc::channel::ChanTx
+impl core::marker::Sync for runecraft_ipc::channel::ChildEnd
+impl core::marker::Sync for runecraft_ipc::channel::ParentEnd
+impl core::marker::Sync for runecraft_ipc::channel::RecvStatus
+impl core::marker::Sync for runecraft_ipc::channel::Transferable
+impl core::marker::Sync for runecraft_ipc::digest::Sha256
+impl core::marker::Sync for runecraft_ipc::dirfd::Entry
+impl core::marker::Sync for runecraft_ipc::process::Child
+impl core::marker::Sync for runecraft_ipc::process::ChildExit
+impl core::marker::Sync for runecraft_ipc::process::EntryParent
+impl core::marker::Sync for runecraft_ipc::process::ExitWaiter
+impl core::marker::Sync for runecraft_ipc::process::GroupKillError
+impl core::marker::Sync for runecraft_ipc::process::GroupLeader
+impl core::marker::Sync for runecraft_ipc::process::ProcInfo
+impl core::marker::Sync for runecraft_ipc::uds::PeerCred
+impl core::ops::drop::Drop for runecraft_ipc::bridge::MachReceive
+impl core::ops::drop::Drop for runecraft_ipc::bridge::MachSend
+impl core::ops::drop::Drop for runecraft_ipc::bridge::Mapping
+impl core::ops::drop::Drop for runecraft_ipc::process::Child
+impl core::ops::drop::Drop for runecraft_ipc::process::GroupLeader
+impl runecraft_ipc::bridge::unix::MappingExt for runecraft_ipc::bridge::Mapping
+impl runecraft_ipc::channel::unix::ChildEndExt for runecraft_ipc::channel::ChildEnd
+impl runecraft_ipc::channel::unix::TransferableExt for runecraft_ipc::channel::Transferable
+impl runecraft_ipc::process::ChildIdentity for runecraft_ipc::process::Child
+impl runecraft_ipc::process::ChildIdentity for runecraft_ipc::process::GroupLeader
+impl runecraft_ipc::process::unix::GroupLeaderExt for runecraft_ipc::process::GroupLeader
+impl std::os::fd::owned::AsFd for runecraft_ipc::channel::ChildEnd
+impl std::os::fd::owned::AsFd for runecraft_ipc::channel::Transferable
+impl<'a> core::clone::Clone for runecraft_ipc::bridge::Waker<'a>
+impl<'a> core::clone::Clone for runecraft_ipc::process::Spawn<'a>
+impl<'a> core::clone::TrivialClone for runecraft_ipc::bridge::Waker<'a>
+impl<'a> core::clone::TrivialClone for runecraft_ipc::process::Spawn<'a>
+impl<'a> core::fmt::Debug for runecraft_ipc::bridge::Waker<'a>
+impl<'a> core::fmt::Debug for runecraft_ipc::process::Spawn<'a>
+impl<'a> core::marker::Copy for runecraft_ipc::bridge::Waker<'a>
+impl<'a> core::marker::Copy for runecraft_ipc::process::Spawn<'a>
+impl<'a> core::marker::Send for runecraft_ipc::bridge::Waker<'a>
+impl<'a> core::marker::Send for runecraft_ipc::process::Spawn<'a>
+impl<'a> core::marker::Sync for runecraft_ipc::bridge::Waker<'a>
+impl<'a> core::marker::Sync for runecraft_ipc::process::Spawn<'a>
+pub const runecraft_ipc::bridge::FAN_SLOTS: u8 = 64
+pub const runecraft_ipc::bridge::PAGE: usize = _
+pub const runecraft_ipc::channel::MAX_OBJECTS: usize = crate::uds::MAX_FDS
+pub const runecraft_ipc::instance::INSTANCE_ID_LIMIT: u64 = _
+pub const runecraft_ipc::process::PID_LIST_MAX: usize = 4096
+pub const runecraft_ipc::process::unix::GETENTROPY_MAX: usize = 256
+pub const runecraft_ipc::uds::MAX_FDS: usize = 4
+pub enum runecraft_ipc::bridge::sync::Waited
+pub enum runecraft_ipc::channel::Access
+pub enum runecraft_ipc::channel::RecvStatus
+pub field runecraft_ipc::bridge::MachMessage::port: core::option::Option<runecraft_ipc::bridge::MachSend>
+pub field runecraft_ipc::bridge::MachMessage::sender_pid: i32
+pub field runecraft_ipc::bridge::MachMessage::token: u64
+pub field runecraft_ipc::bridge::TooManyWaiters::slot: u8
+pub field runecraft_ipc::dirfd::Entry::is_file: bool
+pub field runecraft_ipc::dirfd::Entry::is_link: bool
+pub field runecraft_ipc::dirfd::Entry::len: u64
+pub field runecraft_ipc::dirfd::Entry::links: u64
+pub field runecraft_ipc::dirfd::Entry::mtime_secs: i64
+pub field runecraft_ipc::process::GroupKillError::NotOurChild::pid: u32
+pub field runecraft_ipc::process::GroupKillError::Refused::pgid: u32
+pub field runecraft_ipc::process::ProcInfo::pgid: u32
+pub field runecraft_ipc::process::ProcInfo::pid: u32
+pub field runecraft_ipc::process::ProcInfo::ppid: u32
+pub field runecraft_ipc::process::ProcInfo::start_us: u64
+pub field runecraft_ipc::process::ProcInfo::zombie: bool
+pub field runecraft_ipc::process::Spawn::args: &'a [std::ffi::os_str::OsString]
+pub field runecraft_ipc::process::Spawn::env: &'a [(std::ffi::os_str::OsString, std::ffi::os_str::OsString)]
+pub field runecraft_ipc::process::Spawn::program: &'a std::path::Path
+pub field runecraft_ipc::uds::PeerCred::gid: u32
+pub field runecraft_ipc::uds::PeerCred::pid: core::option::Option<u32>
+pub field runecraft_ipc::uds::PeerCred::uid: u32
+pub fn runecraft_ipc::Error::raw_os_error(&self) -> core::option::Option<i32>
+pub fn runecraft_ipc::bridge::Doorbell::create(kind: runecraft_ipc::bridge::DoorbellKind) -> core::io::error::Result<runecraft_ipc::bridge::Doorbell>
+pub fn runecraft_ipc::bridge::Doorbell::endpoint(&self, slot: u8) -> core::result::Result<(runecraft_ipc::bridge::FanOutEndpoint, alloc::vec::Vec<runecraft_ipc::channel::Transferable>), runecraft_ipc::bridge::TooManyWaiters>
+pub fn runecraft_ipc::bridge::Doorbell::from_transferables(kind: runecraft_ipc::bridge::DoorbellKind, objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>) -> core::io::error::Result<runecraft_ipc::bridge::Doorbell>
+pub fn runecraft_ipc::bridge::Doorbell::kind(&self) -> runecraft_ipc::bridge::DoorbellKind
+pub fn runecraft_ipc::bridge::Doorbell::transferables(&self) -> core::io::error::Result<alloc::vec::Vec<runecraft_ipc::channel::Transferable>>
+pub fn runecraft_ipc::bridge::Doorbell::waker<'a>(&'a self, word: &'a core::sync::atomic::AtomicU64) -> runecraft_ipc::bridge::Waker<'a>
+pub fn runecraft_ipc::bridge::FanOutEndpoint::from_transferables(slot: u8, objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>) -> core::io::error::Result<runecraft_ipc::bridge::FanOutEndpoint>
+pub fn runecraft_ipc::bridge::FanOutEndpoint::slot(&self) -> u8
+pub fn runecraft_ipc::bridge::FanOutEndpoint::wait(&self, word: &core::sync::atomic::AtomicU64, seen: u64, deadline: core::option::Option<std::time::Instant>) -> runecraft_ipc::bridge::sync::Waited
+pub fn runecraft_ipc::bridge::MachMessage::new(token: u64, port: core::option::Option<runecraft_ipc::bridge::MachSend>, sender_pid: i32) -> runecraft_ipc::bridge::MachMessage
+pub fn runecraft_ipc::bridge::MachReceive::check_in(service: &str) -> core::io::error::Result<runecraft_ipc::bridge::MachReceive>
+pub fn runecraft_ipc::bridge::MachReceive::make_send(&self) -> core::io::error::Result<runecraft_ipc::bridge::MachSend>
+pub fn runecraft_ipc::bridge::MachReceive::new() -> core::io::error::Result<runecraft_ipc::bridge::MachReceive>
+pub fn runecraft_ipc::bridge::MachReceive::recv(&self, timeout_ms: u32) -> core::io::error::Result<runecraft_ipc::bridge::MachMessage>
+pub fn runecraft_ipc::bridge::MachSend::look_up(service: &str) -> core::io::error::Result<runecraft_ipc::bridge::MachSend>
+pub fn runecraft_ipc::bridge::MachSend::send(&self, token: u64, carry: core::option::Option<&runecraft_ipc::bridge::MachSend>, timeout_ms: u32) -> core::io::error::Result<()>
+pub fn runecraft_ipc::bridge::MachSend::send_making(&self, token: u64, port: &runecraft_ipc::bridge::MachReceive, timeout_ms: u32) -> core::io::error::Result<()>
+pub fn runecraft_ipc::bridge::Mapping::create(len: usize) -> core::io::error::Result<(runecraft_ipc::bridge::Mapping, runecraft_ipc::channel::Transferable)>
+pub fn runecraft_ipc::bridge::Mapping::from_transferable(t: runecraft_ipc::channel::Transferable, len: usize) -> core::io::error::Result<runecraft_ipc::bridge::Mapping>
+pub fn runecraft_ipc::bridge::Mapping::is_empty(&self) -> bool
+pub fn runecraft_ipc::bridge::Mapping::len(&self) -> usize
+pub fn runecraft_ipc::bridge::Mapping::u32(&self, off: usize) -> &core::sync::atomic::AtomicU32
+pub fn runecraft_ipc::bridge::Mapping::u32s(&self, off: usize, n: usize) -> &[core::sync::atomic::AtomicU32]
+pub fn runecraft_ipc::bridge::Mapping::u64(&self, off: usize) -> &core::sync::atomic::AtomicU64
+pub fn runecraft_ipc::bridge::Mapping::wire(&self) -> core::result::Result<usize, runecraft_rt::os::LockError>
+pub fn runecraft_ipc::bridge::Mapping::wired_bytes(&self) -> usize
+pub fn runecraft_ipc::bridge::TooManyWaiters::new(slot: u8) -> runecraft_ipc::bridge::TooManyWaiters
+pub fn runecraft_ipc::bridge::WakeError::errno(self) -> i32
+pub fn runecraft_ipc::bridge::Waker::kind(&self) -> runecraft_ipc::bridge::DoorbellKind
+pub fn runecraft_ipc::bridge::Waker::ring(&self, value: u64) -> core::result::Result<(), runecraft_ipc::bridge::WakeError>
+pub fn runecraft_ipc::bridge::Waker::wait(&self, seen: u64, deadline: core::option::Option<std::time::Instant>) -> runecraft_ipc::bridge::sync::Waited
+pub fn runecraft_ipc::bridge::Waker::wake(&self) -> core::result::Result<(), runecraft_ipc::bridge::WakeError>
+pub fn runecraft_ipc::bridge::Waker::wake_all(&self) -> core::result::Result<(), runecraft_ipc::bridge::WakeError>
+pub fn runecraft_ipc::bridge::Waker::word(&self) -> &'a core::sync::atomic::AtomicU64
+pub fn runecraft_ipc::bridge::take_registered_port() -> core::option::Option<runecraft_ipc::bridge::MachSend>
+pub fn runecraft_ipc::bridge::unix::MappingExt::from_fd(fd: std::os::fd::owned::BorrowedFd<'_>, len: usize) -> core::io::error::Result<Self>
+pub fn runecraft_ipc::channel::ChanRx::recv(&mut self, buf: &mut [u8], objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>, deadline: core::option::Option<std::time::Instant>) -> core::io::error::Result<runecraft_ipc::channel::RecvStatus>
+pub fn runecraft_ipc::channel::ChanRx::shutdown(&self) -> core::io::error::Result<()>
+pub fn runecraft_ipc::channel::ChanTx::is_poisoned(&self) -> bool
+pub fn runecraft_ipc::channel::ChanTx::peer(&self) -> u32
+pub fn runecraft_ipc::channel::ChanTx::send(&mut self, bytes: &[u8], objs: &[&runecraft_ipc::channel::Transferable], deadline: std::time::Instant) -> core::io::error::Result<()>
+pub fn runecraft_ipc::channel::ChanTx::shutdown(&self) -> core::io::error::Result<()>
+pub fn runecraft_ipc::channel::ParentEnd::bind(self, child: &impl runecraft_ipc::process::ChildIdentity) -> core::io::error::Result<(runecraft_ipc::channel::ChanTx, runecraft_ipc::channel::ChanRx)>
+pub fn runecraft_ipc::channel::ParentEnd::send(&mut self, bytes: &[u8], objs: &[&runecraft_ipc::channel::Transferable]) -> core::io::error::Result<()>
+pub fn runecraft_ipc::channel::Transferable::access(&self) -> runecraft_ipc::channel::Access
+pub fn runecraft_ipc::channel::channel_pair() -> core::io::error::Result<(runecraft_ipc::channel::ParentEnd, runecraft_ipc::channel::ChildEnd)>
+pub fn runecraft_ipc::channel::unix::ChildEndExt::into_fd(self) -> std::os::fd::owned::OwnedFd
+pub fn runecraft_ipc::channel::unix::TransferableExt::from_fd(object: std::os::fd::owned::OwnedFd, access: runecraft_ipc::channel::Access) -> Self
+pub fn runecraft_ipc::channel::unix::TransferableExt::into_fd(self) -> std::os::fd::owned::OwnedFd
+pub fn runecraft_ipc::digest::Sha256::digest(bytes: &[u8]) -> [u8; 32]
+pub fn runecraft_ipc::digest::Sha256::finalize(self) -> [u8; 32]
+pub fn runecraft_ipc::digest::Sha256::new() -> Self
+pub fn runecraft_ipc::digest::Sha256::update(&mut self, bytes: &[u8])
+pub fn runecraft_ipc::dirfd::Entry::new(is_file: bool, is_link: bool, len: u64, mtime_secs: i64, links: u64) -> runecraft_ipc::dirfd::Entry
+pub fn runecraft_ipc::dirfd::clone_from_fd(src: std::os::fd::owned::BorrowedFd<'_>, dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::create_excl(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str, mode: u32) -> core::io::error::Result<std::fs::File>
+pub fn runecraft_ipc::dirfd::free_bytes(fd: std::os::fd::owned::BorrowedFd<'_>) -> core::option::Option<u64>
+pub fn runecraft_ipc::dirfd::id(fd: std::os::fd::owned::BorrowedFd<'_>) -> core::io::error::Result<(u64, u64)>
+pub fn runecraft_ipc::dirfd::list(dir: std::os::fd::owned::BorrowedFd<'_>) -> core::io::error::Result<alloc::vec::Vec<alloc::string::String>>
+pub fn runecraft_ipc::dirfd::mkdir(parent: std::os::fd::owned::BorrowedFd<'_>, name: &str, mode: u32) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::open_append(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str, mode: u32) -> core::io::error::Result<std::fs::File>
+pub fn runecraft_ipc::dirfd::open_dir(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<std::os::fd::owned::OwnedFd>
+pub fn runecraft_ipc::dirfd::open_dir_path_nofollow_any(path: &std::path::Path) -> core::io::error::Result<std::os::fd::owned::OwnedFd>
+pub fn runecraft_ipc::dirfd::open_path_read_nofollow_any(path: &std::path::Path) -> core::io::error::Result<std::fs::File>
+pub fn runecraft_ipc::dirfd::open_read(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<std::fs::File>
+pub fn runecraft_ipc::dirfd::readlink(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::option::Option<alloc::string::String>
+pub fn runecraft_ipc::dirfd::remove_contents(dir: std::os::fd::owned::BorrowedFd<'_>, depth: usize) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::remove_contents_on(dir: std::os::fd::owned::BorrowedFd<'_>, dev: u64, depth: usize) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::rename(dir: std::os::fd::owned::BorrowedFd<'_>, from: &str, to: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::rename_excl(dir: std::os::fd::owned::BorrowedFd<'_>, from: &str, to: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::rename_excl_between(from_dir: std::os::fd::owned::BorrowedFd<'_>, from: &str, to_dir: std::os::fd::owned::BorrowedFd<'_>, to: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::rmdir(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::stat(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<core::option::Option<runecraft_ipc::dirfd::Entry>>
+pub fn runecraft_ipc::dirfd::stat_id(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<core::option::Option<(u64, u64, bool, bool)>>
+pub fn runecraft_ipc::dirfd::symlink(target: &str, dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::dirfd::unlink(dir: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::instance::instance_id() -> u64
+pub fn runecraft_ipc::process::Child::kill(&self) -> bool
+pub fn runecraft_ipc::process::Child::pid(&self) -> u32
+pub fn runecraft_ipc::process::Child::wait(&self, deadline: core::option::Option<std::time::Instant>) -> core::io::error::Result<core::option::Option<runecraft_ipc::process::ChildExit>>
+pub fn runecraft_ipc::process::ChildIdentity::child_pid(&self) -> u32
+pub fn runecraft_ipc::process::EntryParent::gone(self) -> bool
+pub fn runecraft_ipc::process::EntryParent::pid(self) -> u32
+pub fn runecraft_ipc::process::EntryParent::read() -> runecraft_ipc::process::EntryParent
+pub fn runecraft_ipc::process::ExitWaiter::wait(&self) -> core::io::error::Result<runecraft_ipc::process::ChildExit>
+pub fn runecraft_ipc::process::GroupLeader::exit_waiter(&self) -> runecraft_ipc::process::ExitWaiter
+pub fn runecraft_ipc::process::GroupLeader::has_exited(&self) -> core::io::error::Result<core::option::Option<runecraft_ipc::process::ChildExit>>
+pub fn runecraft_ipc::process::GroupLeader::kill_group(&self) -> core::result::Result<(), runecraft_ipc::process::GroupKillError>
+pub fn runecraft_ipc::process::GroupLeader::pgid(&self) -> u32
+pub fn runecraft_ipc::process::GroupLeader::pid(&self) -> u32
+pub fn runecraft_ipc::process::GroupLeader::reap(self) -> core::io::error::Result<runecraft_ipc::process::ChildExit>
+pub fn runecraft_ipc::process::ProcInfo::new(pid: u32, ppid: u32, pgid: u32, start_us: u64, zombie: bool) -> runecraft_ipc::process::ProcInfo
+pub fn runecraft_ipc::process::Spawn::new(program: &'a std::path::Path, args: &'a [std::ffi::os_str::OsString], env: &'a [(std::ffi::os_str::OsString, std::ffi::os_str::OsString)]) -> runecraft_ipc::process::Spawn<'a>
+pub fn runecraft_ipc::process::child_pids(pid: u32) -> alloc::vec::Vec<u32>
+pub fn runecraft_ipc::process::group_pids(pgid: u32) -> alloc::vec::Vec<u32>
+pub fn runecraft_ipc::process::macos::spawn_child_registering(s: &runecraft_ipc::process::Spawn<'_>, end: runecraft_ipc::channel::ChildEnd, register: &runecraft_ipc::bridge::MachSend) -> core::io::error::Result<runecraft_ipc::process::Child>
+pub fn runecraft_ipc::process::parent_gone(at_entry: u32, now: u32) -> bool
+pub fn runecraft_ipc::process::parent_pid() -> u32
+pub fn runecraft_ipc::process::pid_exists(pid: u32) -> bool
+pub fn runecraft_ipc::process::proc_info(pid: u32) -> core::option::Option<runecraft_ipc::process::ProcInfo>
+pub fn runecraft_ipc::process::process_group_of(pid: u32) -> core::option::Option<u32>
+pub fn runecraft_ipc::process::spawn_child(s: &runecraft_ipc::process::Spawn<'_>, end: runecraft_ipc::channel::ChildEnd) -> core::io::error::Result<runecraft_ipc::process::Child>
+pub fn runecraft_ipc::process::spawn_group(s: &runecraft_ipc::process::Spawn<'_>, end: runecraft_ipc::channel::ChildEnd, stderr: core::option::Option<&std::io::pipe::PipeWriter>) -> core::io::error::Result<runecraft_ipc::process::GroupLeader>
+pub fn runecraft_ipc::process::unix::GroupLeaderExt::signal_group(&self, sig: core::ffi::primitives::c_int) -> core::result::Result<(), runecraft_ipc::process::GroupKillError>
+pub fn runecraft_ipc::process::unix::flock_exclusive_nonblocking(fd: std::os::fd::owned::BorrowedFd<'_>) -> bool
+pub fn runecraft_ipc::process::unix::flock_unlock(fd: std::os::fd::owned::BorrowedFd<'_>)
+pub fn runecraft_ipc::process::unix::getentropy(buf: &mut [u8]) -> core::result::Result<(), runecraft_ipc::Error>
+pub fn runecraft_ipc::process::unix::mkdir_at(parent: std::os::fd::owned::BorrowedFd<'_>, name: &str) -> core::io::error::Result<()>
+pub fn runecraft_ipc::process::unix::open_dir_nofollow(parent: core::option::Option<std::os::fd::owned::BorrowedFd<'_>>, name: &std::path::Path) -> core::io::error::Result<std::os::fd::owned::OwnedFd>
+pub fn runecraft_ipc::process::unix::open_read_nofollow_nonblocking(path: &std::path::Path) -> core::io::error::Result<std::fs::File>
+pub fn runecraft_ipc::process::unix::poll_readable(fd: std::os::fd::owned::BorrowedFd<'_>, timeout_ms: i32) -> core::io::error::Result<bool>
+pub fn runecraft_ipc::process::unix::resolve_dir(home: &std::path::Path) -> core::result::Result<(std::os::fd::owned::OwnedFd, std::path::PathBuf), runecraft_ipc::Error>
+pub fn runecraft_ipc::process::unix::resolve_explicit_dir(dir: &std::path::Path) -> core::result::Result<(std::os::fd::owned::OwnedFd, std::path::PathBuf), runecraft_ipc::Error>
+pub fn runecraft_ipc::process::unix::setsid() -> core::io::error::Result<u32>
+pub fn runecraft_ipc::process::unix::sigkill_self() -> never
+pub fn runecraft_ipc::process::unix::spawn_stdio_only(program: &std::path::Path, args: &[std::ffi::os_str::OsString], env: &[(std::ffi::os_str::OsString, std::ffi::os_str::OsString)], fd3: std::os::fd::owned::BorrowedFd<'_>, register: core::option::Option<&runecraft_ipc::bridge::MachSend>) -> core::io::error::Result<u32>
+pub fn runecraft_ipc::process::unix::spawn_stdio_only_in_group(program: &std::path::Path, args: &[std::ffi::os_str::OsString], env: &[(std::ffi::os_str::OsString, std::ffi::os_str::OsString)], fd3: std::os::fd::owned::BorrowedFd<'_>, register: core::option::Option<&runecraft_ipc::bridge::MachSend>, stderr: core::option::Option<std::os::fd::owned::BorrowedFd<'_>>) -> core::io::error::Result<runecraft_ipc::process::GroupLeader>
+pub fn runecraft_ipc::process::unix::take_fd3() -> core::option::Option<std::os::fd::owned::OwnedFd>
+pub fn runecraft_ipc::process::unix::wait_child(pid: u32) -> core::io::error::Result<runecraft_ipc::process::ChildExit>
+pub fn runecraft_ipc::process::unix::wait_exit_nowait(pid: u32) -> core::io::error::Result<runecraft_ipc::process::ChildExit>
+pub fn runecraft_ipc::uds::PeerCred::new(uid: u32, gid: u32, pid: core::option::Option<u32>) -> runecraft_ipc::uds::PeerCred
+pub fn runecraft_ipc::uds::euid() -> u32
+pub fn runecraft_ipc::uds::peer_cred(sock: &impl std::os::fd::owned::AsFd) -> core::io::error::Result<runecraft_ipc::uds::PeerCred>
+pub fn runecraft_ipc::uds::recv_with_fds(sock: &impl std::os::fd::owned::AsFd, buf: &mut [u8], fds: &mut alloc::vec::Vec<std::os::fd::owned::OwnedFd>) -> core::io::error::Result<usize>
+pub fn runecraft_ipc::uds::send_with_fd(sock: &impl std::os::fd::owned::AsFd, data: &[u8], fd: std::os::fd::owned::BorrowedFd<'_>) -> core::io::error::Result<usize>
+pub mod runecraft_ipc::bridge
+pub mod runecraft_ipc::bridge::sync
+pub mod runecraft_ipc::bridge::unix
+pub mod runecraft_ipc::channel
+pub mod runecraft_ipc::channel::unix
+pub mod runecraft_ipc::digest
+pub mod runecraft_ipc::dirfd
+pub mod runecraft_ipc::instance
+pub mod runecraft_ipc::process
+pub mod runecraft_ipc::process::macos
+pub mod runecraft_ipc::process::unix
+pub mod runecraft_ipc::uds
+pub struct runecraft_ipc::bridge::Doorbell {private fields}
+pub struct runecraft_ipc::bridge::FanOutEndpoint {private fields}
+pub struct runecraft_ipc::bridge::MachReceive {private fields}
+pub struct runecraft_ipc::bridge::MachSend {private fields}
+pub struct runecraft_ipc::bridge::Mapping {private fields}
+pub struct runecraft_ipc::bridge::WakeError(_);
+pub struct runecraft_ipc::bridge::Waker<'a> {private fields}
+pub struct runecraft_ipc::channel::ChanRx {private fields}
+pub struct runecraft_ipc::channel::ChanTx {private fields}
+pub struct runecraft_ipc::channel::ChildEnd {private fields}
+pub struct runecraft_ipc::channel::ParentEnd {private fields}
+pub struct runecraft_ipc::channel::Transferable {private fields}
+pub struct runecraft_ipc::digest::Sha256 {private fields}
+pub struct runecraft_ipc::process::Child {private fields}
+pub struct runecraft_ipc::process::EntryParent(_);
+pub struct runecraft_ipc::process::ExitWaiter {private fields}
+pub struct runecraft_ipc::process::GroupLeader {private fields}
+pub trait runecraft_ipc::bridge::unix::MappingExt: runecraft_ipc::bridge::unix::sealed::Sealed + core::marker::Sized {not dyn-compatible}
+pub trait runecraft_ipc::channel::unix::ChildEndExt
+pub trait runecraft_ipc::channel::unix::TransferableExt: core::marker::Sized {not dyn-compatible}
+pub trait runecraft_ipc::process::ChildIdentity: runecraft_ipc::process::sealed::Sealed
+pub trait runecraft_ipc::process::unix::GroupLeaderExt: runecraft_ipc::process::sealed::Sealed
+pub use runecraft_ipc::bridge::host_ticks = runecraft_rt::clock::host_ticks
+pub use runecraft_ipc::bridge::ns_to_ticks = runecraft_rt::clock::ns_to_ticks
+pub use runecraft_ipc::bridge::set_time_constraint = runecraft_rt::os::set_time_constraint
+pub use runecraft_ipc::bridge::ticks_to_ns = runecraft_rt::clock::ticks_to_ns
+pub variant runecraft_ipc::Error::Os(i32)
+pub variant runecraft_ipc::Error::Refused(alloc::string::String)
+pub variant runecraft_ipc::bridge::DoorbellKind::FanOut
+pub variant runecraft_ipc::bridge::DoorbellKind::One
+pub variant runecraft_ipc::bridge::sync::Waited::TimedOut
+pub variant runecraft_ipc::bridge::sync::Waited::Woken
+pub variant runecraft_ipc::channel::Access::ReadOnly
+pub variant runecraft_ipc::channel::Access::ReadWrite
+pub variant runecraft_ipc::channel::RecvStatus::Data(usize)
+pub variant runecraft_ipc::channel::RecvStatus::Eof
+pub variant runecraft_ipc::channel::RecvStatus::TimedOut
+pub variant runecraft_ipc::process::ChildExit::Exception(u32)
+pub variant runecraft_ipc::process::ChildExit::Exited(i32)
+pub variant runecraft_ipc::process::ChildExit::Killed
+pub variant runecraft_ipc::process::ChildExit::Signaled(i32)
+pub variant runecraft_ipc::process::GroupKillError::NotOurChild {}
+pub variant runecraft_ipc::process::GroupKillError::Os(i32)
+pub variant runecraft_ipc::process::GroupKillError::Refused {}

@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/runecraft-contracts", "crates/runecraft-rt", "crates/runecraft-ipc", "crates/runecraft-log"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+repository = "https://github.com/shiehn/runecraft-audio-core"
+publish = false
+
+[workspace.dependencies]
+runecraft-contracts = { path = "crates/runecraft-contracts" }
+runecraft-rt = { path = "crates/runecraft-rt" }
+runecraft-ipc = { path = "crates/runecraft-ipc" }
+runecraft-log = { path = "crates/runecraft-log" }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+windows-sys = "0.61"

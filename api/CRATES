@@ -1,0 +1,5 @@
+# The public crates whose surface is snapshotted (tools/public-api.py; one package per line).
+runecraft-contracts
+runecraft-rt
+runecraft-ipc
+runecraft-log

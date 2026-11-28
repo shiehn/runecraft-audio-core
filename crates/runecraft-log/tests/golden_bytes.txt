@@ -1,0 +1,85 @@
+dir Library/Logs/Example App/core
+file core-<UTC>-<pid>.log (16 stamp chars)
+child arg --log-dir
+child arg <HOME>/Library/Logs/Example App/core/child
+child env KEEP=1
+child env EXAMPLE_LOG=net=trace,ctl=trace,plan=trace,nodes=trace,sound=trace,disk=trace,link=trace,pack=trace,save=trace,rec=trace,seq=trace,host=trace,plugin=trace,ui=trace,rpc=trace,edit=trace
+child env EXAMPLE_LOG_SALT=00112233445566778899aabbccddeeff
+line {"ts":"TS","mono":0,"level":"info","area":"net","thread":"golden","seq":3,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":0}}
+line {"ts":"TS","mono":0,"level":"info","area":"ctl","thread":"golden","seq":4,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":1}}
+line {"ts":"TS","mono":0,"level":"info","area":"plan","thread":"golden","seq":5,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":2}}
+line {"ts":"TS","mono":0,"level":"info","area":"nodes","thread":"golden","seq":6,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":3}}
+line {"ts":"TS","mono":0,"level":"info","area":"sound","thread":"golden","seq":7,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":4}}
+line {"ts":"TS","mono":0,"level":"info","area":"disk","thread":"golden","seq":8,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":5}}
+line {"ts":"TS","mono":0,"level":"info","area":"link","thread":"golden","seq":9,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":6}}
+line {"ts":"TS","mono":0,"level":"info","area":"pack","thread":"golden","seq":10,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":7}}
+line {"ts":"TS","mono":0,"level":"info","area":"save","thread":"golden","seq":11,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":8}}
+line {"ts":"TS","mono":0,"level":"info","area":"rec","thread":"golden","seq":12,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":9}}
+line {"ts":"TS","mono":0,"level":"info","area":"seq","thread":"golden","seq":13,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":10}}
+line {"ts":"TS","mono":0,"level":"info","area":"host","thread":"golden","seq":14,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":11}}
+line {"ts":"TS","mono":0,"level":"info","area":"plugin","thread":"golden","seq":15,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":12}}
+line {"ts":"TS","mono":0,"level":"info","area":"ui","thread":"golden","seq":16,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":13}}
+line {"ts":"TS","mono":0,"level":"info","area":"rpc","thread":"golden","seq":17,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":14}}
+line {"ts":"TS","mono":0,"level":"info","area":"edit","thread":"golden","seq":18,"pid":0,"comp":"core","corr":null,"msg":"golden.area","fields":{"nibble":15}}
+line {"ts":"TS","mono":0,"level":"warn","area":"link","thread":"golden","seq":19,"pid":0,"comp":"core","corr":"i-42","msg":"golden.values","fields":{"u":7,"i":-3,"f":1.5,"nan":null,"b":true,"s":"quote \" back \\ tab \t nl \n ctl \u0001 é","name":"h:ea944e54","none":null}}
+line {"ts":"TS","mono":0,"level":"debug","area":"sound","thread":"golden-rt","seq":20,"pid":0,"comp":"core","corr":null,"msg":"rt.test","fields":{"a0":1,"a1":2,"a2":3,"a3":4,"a4":5,"rtSeq":1}}
+line {"ts":"TS","mono":0,"level":"debug","area":"sound","thread":"golden-rt","seq":21,"pid":0,"comp":"core","corr":null,"msg":"ev.adopt","fields":{"generation":1,"frame":2,"offset":3,"lateFrames":4,"rtSeq":2}}
+line {"ts":"TS","mono":0,"level":"trace","area":"sound","thread":"golden-rt","seq":22,"pid":0,"comp":"core","corr":null,"msg":"ev.block","fields":{"ticks":1,"frames":2,"frame":3,"rtSeq":3}}
+line {"ts":"TS","mono":0,"level":"info","area":"sound","thread":"golden-rt","seq":23,"pid":0,"comp":"core","corr":null,"msg":"ev.late","fields":{"ticks":1,"periodTicks":2,"frames":3,"frame":4,"rtSeq":4}}
+line {"ts":"TS","mono":0,"level":"trace","area":"host","thread":"golden-rt","seq":24,"pid":0,"comp":"core","corr":null,"msg":"chain.block","fields":{"chain":1,"ticks":2,"frames":3,"seq":4,"rtSeq":5,"corrHash":"8abf811961aa155e"}}
+line {"ts":"TS","mono":0,"level":"info","area":"host","thread":"golden-rt","seq":25,"pid":0,"comp":"core","corr":null,"msg":"chain.slow","fields":{"chain":1,"ticks":2,"budgetTicks":3,"frames":4,"seq":5,"rtSeq":6}}
+spec "" ok 2222222222222222 net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+spec "trace" ok 5555555555555555 net=trace,ctl=trace,plan=trace,nodes=trace,sound=trace,disk=trace,link=trace,pack=trace,save=trace,rec=trace,seq=trace,host=trace,plugin=trace,ui=trace,rpc=trace,edit=trace
+spec "off" ok 0000000000000000 net=off,ctl=off,plan=off,nodes=off,sound=off,disk=off,link=off,pack=off,save=off,rec=off,seq=off,host=off,plugin=off,ui=off,rpc=off,edit=off
+spec "info,sound=debug" ok 3333333333343333 net=info,ctl=info,plan=info,nodes=info,sound=debug,disk=info,link=info,pack=info,save=info,rec=info,seq=info,host=info,plugin=info,ui=info,rpc=info,edit=info
+spec "link=trace,host=info,plugin=error" ok 2221322225222222 net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=trace,pack=warn,save=warn,rec=warn,seq=warn,host=info,plugin=error,ui=warn,rpc=warn,edit=warn
+spec "all=debug" ok 4444444444444444 net=debug,ctl=debug,plan=debug,nodes=debug,sound=debug,disk=debug,link=debug,pack=debug,save=debug,rec=debug,seq=debug,host=debug,plugin=debug,ui=debug,rpc=debug,edit=debug
+spec "net=trace, ctl=warn" ok 2222222222222225 net=trace,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+spec "nope=debug" refused unknown area "nope"
+spec "link=loud" refused unknown level "loud" (off, error, warn, info, debug, trace)
+spec "link" refused unknown level "link" (off, error, warn, info, debug, trace)
+spec "=info" refused unknown area ""
+spec "info,,debug" ok 4444444444444444 net=debug,ctl=debug,plan=debug,nodes=debug,sound=debug,disk=debug,link=debug,pack=debug,save=debug,rec=debug,seq=debug,host=debug,plugin=debug,ui=debug,rpc=debug,edit=debug
+spec "HOST=info" refused unknown area "HOST"
+spec <1025 bytes> Some("a level spec of 1025 bytes is over 1024")
+area 0 net net=trace,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 1 ctl net=warn,ctl=trace,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 2 plan net=warn,ctl=warn,plan=trace,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 3 nodes net=warn,ctl=warn,plan=warn,nodes=trace,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 4 sound net=warn,ctl=warn,plan=warn,nodes=warn,sound=trace,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 5 disk net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=trace,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 6 link net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=trace,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 7 pack net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=trace,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 8 save net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=trace,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 9 rec net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=trace,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 10 seq net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=trace,host=warn,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 11 host net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=trace,plugin=warn,ui=warn,rpc=warn,edit=warn
+area 12 plugin net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=trace,ui=warn,rpc=warn,edit=warn
+area 13 ui net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=trace,rpc=warn,edit=warn
+area 14 rpc net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=trace,edit=warn
+area 15 edit net=warn,ctl=warn,plan=warn,nodes=warn,sound=warn,disk=warn,link=warn,pack=warn,save=warn,rec=warn,seq=warn,host=warn,plugin=warn,ui=warn,rpc=warn,edit=trace
+level 0 off
+level 1 error
+level 2 warn
+level 3 info
+level 4 debug
+level 5 trace
+hash "My Plugin" h:ea944e54
+hash "" h:e8a06537
+hash "/Library/Audio/Plug-Ins/VST3/X.vst3" h:1c20d9f9
+hash "é" h:ddf1445f
+corr "i-42" ok true hash c3269cc43c1c6b4d
+corr "r:7" ok true hash 8abf811961aa155e
+corr "" ok false hash cbf29ce484222325
+corr "a b" ok false hash e63f991904833892
+corr "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ok true hash b96a5acbb56db825
+corr "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ok false hash 7d70a52549704607
+corr "ü" ok false hash 0ac20a07b71807ea
+flag --log-dir
+subdir Example App
+event rt.test sound debug ["a0", "a1", "a2", "a3", "a4"]
+event ev.adopt sound debug ["generation", "frame", "offset", "lateFrames"]
+event ev.block sound trace ["ticks", "frames", "frame"]
+event ev.late sound info ["ticks", "periodTicks", "frames", "frame"]
+event chain.block host trace ["chain", "ticks", "frames", "seq"]
+event chain.slow host info ["chain", "ticks", "budgetTicks", "frames", "seq"]

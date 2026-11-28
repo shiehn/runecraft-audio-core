@@ -1,0 +1,834 @@
+# The public API of runecraft-rt (tools/public-api.py; rustdoc JSON format_version 61, target aarch64-apple-darwin).
+# Regenerate: tools/public-api.py gen runecraft-rt; check: tools/public-api.py check.
+#[doc(hidden)] pub fn runecraft_rt::handoff::CaptureShared::faults_reading_pages(&self) -> u64
+#[doc(hidden)] pub fn runecraft_rt::handoff::capture::CaptureShared::faults_reading_pages(&self) -> u64
+#[doc(hidden)] pub fn runecraft_rt::os::faults_in_place<T>(buf: &mut [T]) -> u64
+#[doc(hidden)] pub fn runecraft_rt::os::faults_spare<T>(v: &mut alloc::vec::Vec<T>) -> u64
+#[doc(hidden)] pub fn runecraft_rt::os::faults_storing<T: core::marker::Copy>(buf: &mut [T], value: T) -> u64
+#[doc(hidden)] pub fn runecraft_rt::os::touch_image_text() -> usize
+#[doc(hidden)] pub fn runecraft_rt::stderr::err(args: core::fmt::Arguments<'_>, newline: bool)
+#[doc(hidden)] pub fn runecraft_rt::stderr::out(args: core::fmt::Arguments<'_>, newline: bool)
+#[doc(hidden)] pub unsafe fn runecraft_rt::os::faults_reading_raw(p: *const u8, len: usize) -> u64
+#[doc(hidden)] pub unsafe fn runecraft_rt::os::prefault_raw(p: *mut u8, len: usize)
+#[must_use] pub struct runecraft_rt::os::RoleGrant {private fields}
+#[non_exhaustive] pub enum runecraft_rt::os::Granted
+#[non_exhaustive] pub enum runecraft_rt::os::QosClass
+#[non_exhaustive] pub enum runecraft_rt::os::ThreadClass
+#[non_exhaustive] pub struct runecraft_rt::arena::ArenaStats
+#[non_exhaustive] pub struct runecraft_rt::os::LockError
+#[non_exhaustive] pub struct runecraft_rt::os::MapError
+#[non_exhaustive] pub struct runecraft_rt::os::NofileLimit
+#[non_exhaustive] pub struct runecraft_rt::os::NofileRaise
+#[non_exhaustive] pub struct runecraft_rt::os::ProcessMemory
+#[non_exhaustive] pub struct runecraft_rt::os::RoleDenied
+#[non_exhaustive] pub struct runecraft_rt::os::StackWater
+#[non_exhaustive] pub struct runecraft_rt::os::VmRegionInfo
+#[repr(C)] pub struct runecraft_rt::handoff::BlockStamp
+#[repr(C)] pub struct runecraft_rt::handoff::capture::BlockStamp
+#[repr(align(128))] pub struct runecraft_rt::arena::LineAligned<T>(pub T);
+#[repr(u8)] pub enum runecraft_rt::arena::Owner
+impl !core::marker::Send for runecraft_rt::fpu::FzScope
+impl !core::marker::Send for runecraft_rt::os::RoleGrant
+impl !core::marker::Sync for runecraft_rt::fpu::FzScope
+impl !core::marker::Sync for runecraft_rt::handoff::capture::CaptureConsumer
+impl !core::marker::Sync for runecraft_rt::handoff::capture::CaptureProducer
+impl !core::marker::Sync for runecraft_rt::os::RoleGrant
+impl core::alloc::global::GlobalAlloc for runecraft_rt::alloc_guard::GuardedAlloc
+impl core::clone::Clone for runecraft_rt::arena::ArenaStats
+impl core::clone::Clone for runecraft_rt::arena::Owner
+impl core::clone::Clone for runecraft_rt::arena::Place
+impl core::clone::Clone for runecraft_rt::handoff::Owner
+impl core::clone::Clone for runecraft_rt::handoff::capture::BlockStamp
+impl core::clone::Clone for runecraft_rt::handoff::capture::StopAnswer
+impl core::clone::Clone for runecraft_rt::os::Granted
+impl core::clone::Clone for runecraft_rt::os::ImageSegment
+impl core::clone::Clone for runecraft_rt::os::LockError
+impl core::clone::Clone for runecraft_rt::os::MapError
+impl core::clone::Clone for runecraft_rt::os::NofileLimit
+impl core::clone::Clone for runecraft_rt::os::NofileRaise
+impl core::clone::Clone for runecraft_rt::os::ProcessMemory
+impl core::clone::Clone for runecraft_rt::os::QosClass
+impl core::clone::Clone for runecraft_rt::os::RoleDenied
+impl core::clone::Clone for runecraft_rt::os::StackWater
+impl core::clone::Clone for runecraft_rt::os::ThreadClass
+impl core::clone::Clone for runecraft_rt::os::VmRegionInfo
+impl core::clone::TrivialClone for runecraft_rt::arena::ArenaStats
+impl core::clone::TrivialClone for runecraft_rt::arena::Owner
+impl core::clone::TrivialClone for runecraft_rt::arena::Place
+impl core::clone::TrivialClone for runecraft_rt::handoff::Owner
+impl core::clone::TrivialClone for runecraft_rt::handoff::capture::BlockStamp
+impl core::clone::TrivialClone for runecraft_rt::handoff::capture::StopAnswer
+impl core::clone::TrivialClone for runecraft_rt::os::Granted
+impl core::clone::TrivialClone for runecraft_rt::os::ImageSegment
+impl core::clone::TrivialClone for runecraft_rt::os::LockError
+impl core::clone::TrivialClone for runecraft_rt::os::MapError
+impl core::clone::TrivialClone for runecraft_rt::os::NofileLimit
+impl core::clone::TrivialClone for runecraft_rt::os::NofileRaise
+impl core::clone::TrivialClone for runecraft_rt::os::ProcessMemory
+impl core::clone::TrivialClone for runecraft_rt::os::QosClass
+impl core::clone::TrivialClone for runecraft_rt::os::RoleDenied
+impl core::clone::TrivialClone for runecraft_rt::os::StackWater
+impl core::clone::TrivialClone for runecraft_rt::os::ThreadClass
+impl core::clone::TrivialClone for runecraft_rt::os::VmRegionInfo
+impl core::cmp::Eq for runecraft_rt::arena::ArenaStats
+impl core::cmp::Eq for runecraft_rt::arena::Owner
+impl core::cmp::Eq for runecraft_rt::handoff::DropListFull
+impl core::cmp::Eq for runecraft_rt::handoff::Late
+impl core::cmp::Eq for runecraft_rt::handoff::Owner
+impl core::cmp::Eq for runecraft_rt::handoff::capture::BlockStamp
+impl core::cmp::Eq for runecraft_rt::handoff::capture::StopAnswer
+impl core::cmp::Eq for runecraft_rt::os::Granted
+impl core::cmp::Eq for runecraft_rt::os::ImageSegment
+impl core::cmp::Eq for runecraft_rt::os::LockError
+impl core::cmp::Eq for runecraft_rt::os::MapError
+impl core::cmp::Eq for runecraft_rt::os::NofileLimit
+impl core::cmp::Eq for runecraft_rt::os::NofileRaise
+impl core::cmp::Eq for runecraft_rt::os::ProcessMemory
+impl core::cmp::Eq for runecraft_rt::os::QosClass
+impl core::cmp::Eq for runecraft_rt::os::RoleDenied
+impl core::cmp::Eq for runecraft_rt::os::RoleGrant
+impl core::cmp::Eq for runecraft_rt::os::StackWater
+impl core::cmp::Eq for runecraft_rt::os::ThreadClass
+impl core::cmp::Eq for runecraft_rt::os::VmRegionInfo
+impl core::cmp::PartialEq for runecraft_rt::arena::ArenaStats
+impl core::cmp::PartialEq for runecraft_rt::arena::Owner
+impl core::cmp::PartialEq for runecraft_rt::handoff::DropListFull
+impl core::cmp::PartialEq for runecraft_rt::handoff::Late
+impl core::cmp::PartialEq for runecraft_rt::handoff::Owner
+impl core::cmp::PartialEq for runecraft_rt::handoff::capture::BlockStamp
+impl core::cmp::PartialEq for runecraft_rt::handoff::capture::StopAnswer
+impl core::cmp::PartialEq for runecraft_rt::os::Granted
+impl core::cmp::PartialEq for runecraft_rt::os::ImageSegment
+impl core::cmp::PartialEq for runecraft_rt::os::LockError
+impl core::cmp::PartialEq for runecraft_rt::os::MapError
+impl core::cmp::PartialEq for runecraft_rt::os::NofileLimit
+impl core::cmp::PartialEq for runecraft_rt::os::NofileRaise
+impl core::cmp::PartialEq for runecraft_rt::os::ProcessMemory
+impl core::cmp::PartialEq for runecraft_rt::os::QosClass
+impl core::cmp::PartialEq for runecraft_rt::os::RoleDenied
+impl core::cmp::PartialEq for runecraft_rt::os::RoleGrant
+impl core::cmp::PartialEq for runecraft_rt::os::StackWater
+impl core::cmp::PartialEq for runecraft_rt::os::ThreadClass
+impl core::cmp::PartialEq for runecraft_rt::os::VmRegionInfo
+impl core::convert::From<runecraft_rt::arena::Owner> for runecraft_rt::arena::Place
+impl core::default::Default for runecraft_rt::arena::ArenaStats
+impl core::default::Default for runecraft_rt::arena::RtArena
+impl core::default::Default for runecraft_rt::handoff::capture::BlockStamp
+impl core::default::Default for runecraft_rt::os::ProcessMemory
+impl core::default::Default for runecraft_rt::os::VmRegionInfo
+impl core::error::Error for runecraft_rt::os::LockError
+impl core::error::Error for runecraft_rt::os::MapError
+impl core::error::Error for runecraft_rt::os::RoleDenied
+impl core::fmt::Debug for runecraft_rt::arena::ArenaStats
+impl core::fmt::Debug for runecraft_rt::arena::Owner
+impl core::fmt::Debug for runecraft_rt::arena::Place
+impl core::fmt::Debug for runecraft_rt::arena::RtArena
+impl core::fmt::Debug for runecraft_rt::handoff::DropListFull
+impl core::fmt::Debug for runecraft_rt::handoff::Late
+impl core::fmt::Debug for runecraft_rt::handoff::Owner
+impl core::fmt::Debug for runecraft_rt::handoff::capture::BlockStamp
+impl core::fmt::Debug for runecraft_rt::handoff::capture::StopAnswer
+impl core::fmt::Debug for runecraft_rt::os::Granted
+impl core::fmt::Debug for runecraft_rt::os::ImageSegment
+impl core::fmt::Debug for runecraft_rt::os::LockError
+impl core::fmt::Debug for runecraft_rt::os::LockedRegion
+impl core::fmt::Debug for runecraft_rt::os::MapError
+impl core::fmt::Debug for runecraft_rt::os::NofileLimit
+impl core::fmt::Debug for runecraft_rt::os::NofileRaise
+impl core::fmt::Debug for runecraft_rt::os::ProcessMemory
+impl core::fmt::Debug for runecraft_rt::os::QosClass
+impl core::fmt::Debug for runecraft_rt::os::RoleDenied
+impl core::fmt::Debug for runecraft_rt::os::RoleGrant
+impl core::fmt::Debug for runecraft_rt::os::StackWater
+impl core::fmt::Debug for runecraft_rt::os::ThreadClass
+impl core::fmt::Debug for runecraft_rt::os::VmRegionInfo
+impl core::fmt::Debug for runecraft_rt::os::WiredRange
+impl core::fmt::Display for runecraft_rt::os::LockError
+impl core::fmt::Display for runecraft_rt::os::MapError
+impl core::fmt::Display for runecraft_rt::os::RoleDenied
+impl core::hash::Hash for runecraft_rt::arena::Owner
+impl core::marker::Copy for runecraft_rt::arena::ArenaStats
+impl core::marker::Copy for runecraft_rt::arena::Owner
+impl core::marker::Copy for runecraft_rt::arena::Place
+impl core::marker::Copy for runecraft_rt::handoff::Owner
+impl core::marker::Copy for runecraft_rt::handoff::capture::BlockStamp
+impl core::marker::Copy for runecraft_rt::handoff::capture::StopAnswer
+impl core::marker::Copy for runecraft_rt::os::Granted
+impl core::marker::Copy for runecraft_rt::os::ImageSegment
+impl core::marker::Copy for runecraft_rt::os::LockError
+impl core::marker::Copy for runecraft_rt::os::MapError
+impl core::marker::Copy for runecraft_rt::os::NofileLimit
+impl core::marker::Copy for runecraft_rt::os::NofileRaise
+impl core::marker::Copy for runecraft_rt::os::ProcessMemory
+impl core::marker::Copy for runecraft_rt::os::QosClass
+impl core::marker::Copy for runecraft_rt::os::RoleDenied
+impl core::marker::Copy for runecraft_rt::os::StackWater
+impl core::marker::Copy for runecraft_rt::os::ThreadClass
+impl core::marker::Copy for runecraft_rt::os::VmRegionInfo
+impl core::marker::Send for runecraft_rt::alloc_guard::GuardedAlloc
+impl core::marker::Send for runecraft_rt::alloc_guard::RealtimeScope
+impl core::marker::Send for runecraft_rt::arena::ArenaStats
+impl core::marker::Send for runecraft_rt::arena::Owner
+impl core::marker::Send for runecraft_rt::arena::Place
+impl core::marker::Send for runecraft_rt::arena::RtArena
+impl core::marker::Send for runecraft_rt::handoff::DropListFull
+impl core::marker::Send for runecraft_rt::handoff::Late
+impl core::marker::Send for runecraft_rt::handoff::Owner
+impl core::marker::Send for runecraft_rt::handoff::StreamConsumer
+impl core::marker::Send for runecraft_rt::handoff::StreamProducer
+impl core::marker::Send for runecraft_rt::handoff::StreamRing
+impl core::marker::Send for runecraft_rt::handoff::capture::BlockStamp
+impl core::marker::Send for runecraft_rt::handoff::capture::CaptureConsumer
+impl core::marker::Send for runecraft_rt::handoff::capture::CaptureProducer
+impl core::marker::Send for runecraft_rt::handoff::capture::CaptureShared
+impl core::marker::Send for runecraft_rt::handoff::capture::StopAnswer
+impl core::marker::Send for runecraft_rt::handoff::capture::TakeControl
+impl core::marker::Send for runecraft_rt::os::Granted
+impl core::marker::Send for runecraft_rt::os::ImageSegment
+impl core::marker::Send for runecraft_rt::os::LockError
+impl core::marker::Send for runecraft_rt::os::LockedRegion
+impl core::marker::Send for runecraft_rt::os::MapError
+impl core::marker::Send for runecraft_rt::os::NofileLimit
+impl core::marker::Send for runecraft_rt::os::NofileRaise
+impl core::marker::Send for runecraft_rt::os::ProcessMemory
+impl core::marker::Send for runecraft_rt::os::QosClass
+impl core::marker::Send for runecraft_rt::os::RoleDenied
+impl core::marker::Send for runecraft_rt::os::StackWater
+impl core::marker::Send for runecraft_rt::os::ThreadClass
+impl core::marker::Send for runecraft_rt::os::VmRegionInfo
+impl core::marker::Send for runecraft_rt::os::WiredRange
+impl core::marker::Sync for runecraft_rt::alloc_guard::GuardedAlloc
+impl core::marker::Sync for runecraft_rt::alloc_guard::RealtimeScope
+impl core::marker::Sync for runecraft_rt::arena::ArenaStats
+impl core::marker::Sync for runecraft_rt::arena::Owner
+impl core::marker::Sync for runecraft_rt::arena::Place
+impl core::marker::Sync for runecraft_rt::arena::RtArena
+impl core::marker::Sync for runecraft_rt::handoff::DropListFull
+impl core::marker::Sync for runecraft_rt::handoff::Late
+impl core::marker::Sync for runecraft_rt::handoff::Owner
+impl core::marker::Sync for runecraft_rt::handoff::StreamConsumer
+impl core::marker::Sync for runecraft_rt::handoff::StreamProducer
+impl core::marker::Sync for runecraft_rt::handoff::StreamRing
+impl core::marker::Sync for runecraft_rt::handoff::capture::BlockStamp
+impl core::marker::Sync for runecraft_rt::handoff::capture::CaptureShared
+impl core::marker::Sync for runecraft_rt::handoff::capture::StopAnswer
+impl core::marker::Sync for runecraft_rt::handoff::capture::TakeControl
+impl core::marker::Sync for runecraft_rt::os::Granted
+impl core::marker::Sync for runecraft_rt::os::ImageSegment
+impl core::marker::Sync for runecraft_rt::os::LockError
+impl core::marker::Sync for runecraft_rt::os::LockedRegion
+impl core::marker::Sync for runecraft_rt::os::MapError
+impl core::marker::Sync for runecraft_rt::os::NofileLimit
+impl core::marker::Sync for runecraft_rt::os::NofileRaise
+impl core::marker::Sync for runecraft_rt::os::ProcessMemory
+impl core::marker::Sync for runecraft_rt::os::QosClass
+impl core::marker::Sync for runecraft_rt::os::RoleDenied
+impl core::marker::Sync for runecraft_rt::os::StackWater
+impl core::marker::Sync for runecraft_rt::os::ThreadClass
+impl core::marker::Sync for runecraft_rt::os::VmRegionInfo
+impl core::marker::Sync for runecraft_rt::os::WiredRange
+impl core::ops::drop::Drop for runecraft_rt::alloc_guard::RealtimeScope
+impl core::ops::drop::Drop for runecraft_rt::fpu::FzScope
+impl core::ops::drop::Drop for runecraft_rt::handoff::capture::BlockCycle<'_>
+impl core::ops::drop::Drop for runecraft_rt::os::LockedRegion
+impl core::ops::drop::Drop for runecraft_rt::os::RoleGrant
+impl core::ops::drop::Drop for runecraft_rt::os::WiredRange
+impl runecraft_rt::arena::ArcTarget for [T]
+impl runecraft_rt::arena::RtMem for ()
+impl runecraft_rt::arena::RtMem for (A, B)
+impl runecraft_rt::arena::RtMem for (A, B, C)
+impl runecraft_rt::arena::RtMem for (A, B, C, D)
+impl runecraft_rt::arena::RtMem for [T; N]
+impl runecraft_rt::arena::RtMem for bool
+impl runecraft_rt::arena::RtMem for char
+impl runecraft_rt::arena::RtMem for core::cell::Cell<T>
+impl runecraft_rt::arena::RtMem for core::marker::PhantomData<T>
+impl runecraft_rt::arena::RtMem for core::num::nonzero::NonZeroI32
+impl runecraft_rt::arena::RtMem for core::num::nonzero::NonZeroI64
+impl runecraft_rt::arena::RtMem for core::num::nonzero::NonZeroU16
+impl runecraft_rt::arena::RtMem for core::num::nonzero::NonZeroU32
+impl runecraft_rt::arena::RtMem for core::num::nonzero::NonZeroU64
+impl runecraft_rt::arena::RtMem for core::num::nonzero::NonZeroU8
+impl runecraft_rt::arena::RtMem for core::num::nonzero::NonZeroUsize
+impl runecraft_rt::arena::RtMem for core::option::Option<T>
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicBool
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicI16
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicI32
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicI64
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicI8
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicIsize
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicU16
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicU32
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicU64
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicU8
+impl runecraft_rt::arena::RtMem for core::sync::atomic::AtomicUsize
+impl runecraft_rt::arena::RtMem for core::time::Duration
+impl runecraft_rt::arena::RtMem for f32
+impl runecraft_rt::arena::RtMem for f64
+impl runecraft_rt::arena::RtMem for i128
+impl runecraft_rt::arena::RtMem for i16
+impl runecraft_rt::arena::RtMem for i32
+impl runecraft_rt::arena::RtMem for i64
+impl runecraft_rt::arena::RtMem for i8
+impl runecraft_rt::arena::RtMem for isize
+impl runecraft_rt::arena::RtMem for runecraft_rt::arena::ArenaArc<[T]>
+impl runecraft_rt::arena::RtMem for runecraft_rt::arena::ArenaBox<T>
+impl runecraft_rt::arena::RtMem for runecraft_rt::arena::ArenaSlice<T>
+impl runecraft_rt::arena::RtMem for runecraft_rt::arena::LineAligned<T>
+impl runecraft_rt::arena::RtMem for runecraft_rt::rt_lock::WiredLock<T>
+impl runecraft_rt::arena::RtMem for u128
+impl runecraft_rt::arena::RtMem for u16
+impl runecraft_rt::arena::RtMem for u32
+impl runecraft_rt::arena::RtMem for u64
+impl runecraft_rt::arena::RtMem for u8
+impl runecraft_rt::arena::RtMem for usize
+impl<'a, H, P> !core::marker::Send for runecraft_rt::handoff::Peek<'a, H, P>
+impl<'a, H, P> !core::marker::Sync for runecraft_rt::handoff::Peek<'a, H, P>
+impl<'a, T> !core::marker::Send for runecraft_rt::handoff::CycleGuard<'a, T>
+impl<'a, T> !core::marker::Sync for runecraft_rt::handoff::CycleGuard<'a, T>
+impl<'a, T> !core::marker::Sync for runecraft_rt::handoff::Drain<'a, T>
+impl<'a, T> core::marker::Send for runecraft_rt::handoff::Drain<'a, T> where &'a mut runecraft_rt::handoff::Consumer<T>: core::marker::Send
+impl<'a, T> core::marker::Send for runecraft_rt::rt_lock::WiredLockGuard<'a, T> where &'a runecraft_rt::rt_lock::WiredLock<T>: core::marker::Send
+impl<'a, T> core::marker::Sync for runecraft_rt::rt_lock::WiredLockGuard<'a, T> where &'a runecraft_rt::rt_lock::WiredLock<T>: core::marker::Sync
+impl<'a> !core::marker::Sync for runecraft_rt::handoff::capture::BlockCycle<'a>
+impl<'a> !core::marker::Sync for runecraft_rt::handoff::capture::BlockWriter<'a>
+impl<'a> core::marker::Send for runecraft_rt::handoff::StreamWindow<'a>
+impl<'a> core::marker::Send for runecraft_rt::handoff::capture::BlockCycle<'a>
+impl<'a> core::marker::Send for runecraft_rt::handoff::capture::BlockWriter<'a>
+impl<'a> core::marker::Sync for runecraft_rt::handoff::StreamWindow<'a>
+impl<H, P> !core::marker::Sync for runecraft_rt::handoff::Parcel<H, P>
+impl<H, P> !core::marker::Sync for runecraft_rt::handoff::Publisher<H, P>
+impl<H, P> !core::marker::Sync for runecraft_rt::handoff::Taken<H, P>
+impl<H, P> core::marker::Send for runecraft_rt::handoff::Parcel<H, P> where H: core::marker::Send, UnsafeCell<core::option::Option<P>>: core::marker::Send
+impl<H, P> core::marker::Send for runecraft_rt::handoff::Settled<H, P> where H: core::marker::Send, P: core::marker::Send
+impl<H, P> core::marker::Send for runecraft_rt::handoff::Taken<H, P> where alloc::boxed::Box<runecraft_rt::handoff::Parcel<H, P>>: core::marker::Send
+impl<H, P> core::marker::Send for runecraft_rt::handoff::Taker<H, P> where alloc::rcs::arc::Arc<MailboxShared<H, P>>: core::marker::Send
+impl<H, P> core::marker::Sync for runecraft_rt::handoff::Settled<H, P> where H: core::marker::Sync, P: core::marker::Sync
+impl<H, P> core::marker::Sync for runecraft_rt::handoff::Taker<H, P> where alloc::rcs::arc::Arc<MailboxShared<H, P>>: core::marker::Sync
+impl<H, P> core::ops::drop::Drop for runecraft_rt::handoff::Publisher<H, P>
+impl<H: core::marker::Send + core::marker::Sync, P: core::marker::Send> core::marker::Send for runecraft_rt::handoff::Publisher<H, P>
+impl<S: ?core::marker::Sized + runecraft_rt::arena::ArcTarget> core::marker::Send for runecraft_rt::arena::ArenaArc<S> where <S as runecraft_rt::arena::ArcTarget>::Elem: core::marker::Send + core::marker::Sync
+impl<S: ?core::marker::Sized + runecraft_rt::arena::ArcTarget> core::marker::Sync for runecraft_rt::arena::ArenaArc<S> where <S as runecraft_rt::arena::ArcTarget>::Elem: core::marker::Send + core::marker::Sync
+impl<S: ?core::marker::Sized + runecraft_rt::arena::ArcTarget> core::ops::drop::Drop for runecraft_rt::arena::ArenaArc<S>
+impl<T: core::clone::Clone> core::clone::Clone for runecraft_rt::arena::LineAligned<T>
+impl<T: core::cmp::Eq> core::cmp::Eq for runecraft_rt::arena::LineAligned<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for runecraft_rt::arena::LineAligned<T>
+impl<T: core::default::Default> core::default::Default for runecraft_rt::arena::LineAligned<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_rt::arena::ArenaArc<[T]>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_rt::arena::ArenaBox<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_rt::arena::ArenaSlice<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_rt::arena::LineAligned<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_rt::os::Wired<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_rt::rt_lock::WiredLock<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_rt::rt_lock::WiredLockGuard<'_, T>
+impl<T: core::marker::Copy> core::marker::Copy for runecraft_rt::arena::LineAligned<T>
+impl<T: core::marker::Send> core::iter::traits::iterator::Iterator for runecraft_rt::handoff::Drain<'_, T>
+impl<T: core::marker::Send> core::marker::Send for runecraft_rt::arena::ArenaBox<T>
+impl<T: core::marker::Send> core::marker::Send for runecraft_rt::arena::ArenaSlice<T>
+impl<T: core::marker::Send> core::marker::Send for runecraft_rt::handoff::Exclusive<T>
+impl<T: core::marker::Send> core::marker::Send for runecraft_rt::os::Wired<T>
+impl<T: core::marker::Send> core::marker::Send for runecraft_rt::rt_lock::WiredLock<T>
+impl<T: core::marker::Send> core::marker::Sync for runecraft_rt::handoff::Exclusive<T>
+impl<T: core::marker::Send> core::marker::Sync for runecraft_rt::rt_lock::WiredLock<T>
+impl<T: core::marker::Send> core::ops::drop::Drop for runecraft_rt::handoff::Drain<'_, T>
+impl<T: core::marker::Sync> core::marker::Sync for runecraft_rt::arena::ArenaBox<T>
+impl<T: core::marker::Sync> core::marker::Sync for runecraft_rt::arena::ArenaSlice<T>
+impl<T: core::marker::Sync> core::marker::Sync for runecraft_rt::os::Wired<T>
+impl<T: runecraft_rt::arena::RtMem> runecraft_rt::arena::RtMem for runecraft_rt::arena::ArenaArc<[T]>
+impl<T: runecraft_rt::arena::RtMem> runecraft_rt::arena::RtMem for runecraft_rt::arena::ArenaBox<T>
+impl<T: runecraft_rt::arena::RtMem> runecraft_rt::arena::RtMem for runecraft_rt::arena::ArenaSlice<T>
+impl<T: runecraft_rt::arena::RtMem> runecraft_rt::arena::RtMem for runecraft_rt::arena::LineAligned<T>
+impl<T: runecraft_rt::arena::RtMem> runecraft_rt::arena::RtMem for runecraft_rt::rt_lock::WiredLock<T>
+impl<T> !core::marker::Sync for runecraft_rt::handoff::Consumer<T>
+impl<T> !core::marker::Sync for runecraft_rt::handoff::Producer<T>
+impl<T> core::clone::Clone for runecraft_rt::arena::ArenaArc<[T]>
+impl<T> core::marker::Send for runecraft_rt::arena::LineAligned<T> where T: core::marker::Send
+impl<T> core::marker::Send for runecraft_rt::handoff::Consumer<T> where alloc::rcs::arc::Arc<RingShared<T>>: core::marker::Send
+impl<T> core::marker::Send for runecraft_rt::handoff::ControlGuard<T> where alloc::rcs::arc::Arc<runecraft_rt::handoff::Exclusive<T>>: core::marker::Send
+impl<T> core::marker::Send for runecraft_rt::handoff::Producer<T> where alloc::rcs::arc::Arc<RingShared<T>>: core::marker::Send
+impl<T> core::marker::Sync for runecraft_rt::arena::LineAligned<T> where T: core::marker::Sync
+impl<T> core::marker::Sync for runecraft_rt::handoff::ControlGuard<T> where alloc::rcs::arc::Arc<runecraft_rt::handoff::Exclusive<T>>: core::marker::Sync
+impl<T> core::ops::deref::Deref for runecraft_rt::arena::ArenaArc<[T]>
+impl<T> core::ops::deref::Deref for runecraft_rt::arena::ArenaBox<T>
+impl<T> core::ops::deref::Deref for runecraft_rt::arena::ArenaSlice<T>
+impl<T> core::ops::deref::Deref for runecraft_rt::os::Wired<T>
+impl<T> core::ops::deref::Deref for runecraft_rt::rt_lock::WiredLockGuard<'_, T>
+impl<T> core::ops::deref::DerefMut for runecraft_rt::arena::ArenaBox<T>
+impl<T> core::ops::deref::DerefMut for runecraft_rt::arena::ArenaSlice<T>
+impl<T> core::ops::deref::DerefMut for runecraft_rt::os::Wired<T>
+impl<T> core::ops::deref::DerefMut for runecraft_rt::rt_lock::WiredLockGuard<'_, T>
+impl<T> core::ops::drop::Drop for runecraft_rt::arena::ArenaBox<T>
+impl<T> core::ops::drop::Drop for runecraft_rt::arena::ArenaSlice<T>
+impl<T> core::ops::drop::Drop for runecraft_rt::handoff::Consumer<T>
+impl<T> core::ops::drop::Drop for runecraft_rt::handoff::ControlGuard<T>
+impl<T> core::ops::drop::Drop for runecraft_rt::handoff::CycleGuard<'_, T>
+impl<T> core::ops::drop::Drop for runecraft_rt::os::Wired<T>
+impl<T> core::ops::drop::Drop for runecraft_rt::rt_lock::WiredLockGuard<'_, T>
+pub const fn runecraft_rt::arena::RtArena::new() -> runecraft_rt::arena::RtArena
+pub const fn runecraft_rt::arena::RtArena::with_soft_cap(bytes: u64) -> runecraft_rt::arena::RtArena
+pub const fn runecraft_rt::arena::assert_rt_mem<T: runecraft_rt::arena::RtMem + ?core::marker::Sized>()
+pub const runecraft_rt::alloc_guard::LAB_DEATH: bool = false
+pub const runecraft_rt::alloc_guard::N1_VIOLATION_EXIT: i32 = 113
+pub const runecraft_rt::arena::CACHE_LINE: usize = 128
+pub const runecraft_rt::arena::CHUNK_BYTES: usize = _
+pub const runecraft_rt::arena::LARGE_BYTES: usize = _
+pub const runecraft_rt::arena::ORPHAN_SLOTS: usize = 1024
+pub const runecraft_rt::arena::OWNERS: usize = 5
+pub const runecraft_rt::arena::SOFT_CAP_CEILING: u64 = _
+pub const runecraft_rt::fpu::ACTIVE: bool = true
+pub const runecraft_rt::fpu::AH: u64 = _
+pub const runecraft_rt::fpu::FIZ: u64 = _
+pub const runecraft_rt::fpu::FZ: u64 = _
+pub const runecraft_rt::fpu::MASK: u64 = _
+pub const runecraft_rt::fpu::RMODE: u64 = _
+pub const runecraft_rt::handoff::BOUND_FRAME_MAX: u64 = _
+pub const runecraft_rt::handoff::STAMP_CLOCK_RESET: u32 = _
+pub const runecraft_rt::handoff::STAMP_FORWARD_JUMP: u32 = _
+pub const runecraft_rt::handoff::STAMP_RING_ENTRIES: usize = 4096
+pub const runecraft_rt::handoff::SUPERSEDED: u32 = _
+pub const runecraft_rt::handoff::capture::BOUND_FRAME_MAX: u64 = _
+pub const runecraft_rt::handoff::capture::STAMP_CLOCK_RESET: u32 = _
+pub const runecraft_rt::handoff::capture::STAMP_FORWARD_JUMP: u32 = _
+pub const runecraft_rt::handoff::capture::STAMP_RING_ENTRIES: usize = 4096
+pub const runecraft_rt::handoff::capture::SUPERSEDED: u32 = _
+pub const runecraft_rt::os::OPEN_MAX: u64 = 10_240
+pub const runecraft_rt::os::PREFAULT_STRIDE: usize = 4096
+pub const runecraft_rt::stderr::LINE_BUFFER: usize = 1024
+pub enum runecraft_rt::handoff::Owner
+pub enum runecraft_rt::handoff::Settled<H, P>
+pub enum runecraft_rt::handoff::StopAnswer
+pub enum runecraft_rt::handoff::capture::StopAnswer
+pub field runecraft_rt::arena::ArenaStats::chunks: u32
+pub field runecraft_rt::arena::ArenaStats::chunks_released: u64
+pub field runecraft_rt::arena::ArenaStats::large_blocks: u32
+pub field runecraft_rt::arena::ArenaStats::live_blocks: u64
+pub field runecraft_rt::arena::ArenaStats::live_by_owner: [u64; 5]
+pub field runecraft_rt::arena::ArenaStats::live_bytes: u64
+pub field runecraft_rt::arena::ArenaStats::lock_refused: u64
+pub field runecraft_rt::arena::ArenaStats::mapped_bytes: u64
+pub field runecraft_rt::arena::ArenaStats::offline_bytes: u64
+pub field runecraft_rt::arena::ArenaStats::orphan_ring_wired: bool
+pub field runecraft_rt::arena::ArenaStats::orphaned: u64
+pub field runecraft_rt::arena::ArenaStats::orphans_pending: u64
+pub field runecraft_rt::arena::ArenaStats::orphans_reclaimed: u64
+pub field runecraft_rt::arena::ArenaStats::over_cap: u64
+pub field runecraft_rt::arena::ArenaStats::reserve_chunks: u32
+pub field runecraft_rt::arena::ArenaStats::soft_cap: u64
+pub field runecraft_rt::arena::ArenaStats::unwired_bytes: u64
+pub field runecraft_rt::arena::ArenaStats::unwired_regions: u32
+pub field runecraft_rt::arena::ArenaStats::wired_bytes: u64
+pub field runecraft_rt::handoff::BlockStamp::flags: u32
+pub field runecraft_rt::handoff::BlockStamp::frames: u32
+pub field runecraft_rt::handoff::BlockStamp::gap_frames: u32
+pub field runecraft_rt::handoff::BlockStamp::host_time: u64
+pub field runecraft_rt::handoff::BlockStamp::sample_time: u64
+pub field runecraft_rt::handoff::BlockStamp::take_epoch: u32
+pub field runecraft_rt::handoff::StreamWindow::avail: u64
+pub field runecraft_rt::handoff::StreamWindow::end: u64
+pub field runecraft_rt::handoff::StreamWindow::kill: u64
+pub field runecraft_rt::handoff::StreamWindow::read: u64
+pub field runecraft_rt::handoff::capture::BlockStamp::flags: u32
+pub field runecraft_rt::handoff::capture::BlockStamp::frames: u32
+pub field runecraft_rt::handoff::capture::BlockStamp::gap_frames: u32
+pub field runecraft_rt::handoff::capture::BlockStamp::host_time: u64
+pub field runecraft_rt::handoff::capture::BlockStamp::sample_time: u64
+pub field runecraft_rt::handoff::capture::BlockStamp::take_epoch: u32
+pub field runecraft_rt::os::LockError::bytes: usize
+pub field runecraft_rt::os::LockError::errno: i32
+pub field runecraft_rt::os::MapError::bytes: usize
+pub field runecraft_rt::os::MapError::errno: i32
+pub field runecraft_rt::os::NofileLimit::hard: u64
+pub field runecraft_rt::os::NofileLimit::soft: u64
+pub field runecraft_rt::os::NofileRaise::after: runecraft_rt::os::NofileLimit
+pub field runecraft_rt::os::NofileRaise::before: runecraft_rt::os::NofileLimit
+pub field runecraft_rt::os::NofileRaise::refused: core::option::Option<i32>
+pub field runecraft_rt::os::NofileRaise::target: u64
+pub field runecraft_rt::os::ProcessMemory::footprint: u64
+pub field runecraft_rt::os::ProcessMemory::resident: u64
+pub field runecraft_rt::os::ProcessMemory::wired: u64
+pub field runecraft_rt::os::RoleDenied::class: runecraft_rt::os::ThreadClass
+pub field runecraft_rt::os::RoleDenied::error: core::option::Option<i32>
+pub field runecraft_rt::os::StackWater::floor: usize
+pub field runecraft_rt::os::StackWater::size: usize
+pub field runecraft_rt::os::StackWater::used: usize
+pub field runecraft_rt::os::ThreadClass::Realtime::computation: core::time::Duration
+pub field runecraft_rt::os::ThreadClass::Realtime::constraint: core::time::Duration
+pub field runecraft_rt::os::ThreadClass::Realtime::period: core::time::Duration
+pub field runecraft_rt::os::VmRegionInfo::pages_dirtied: u32
+pub field runecraft_rt::os::VmRegionInfo::pages_resident: u32
+pub field runecraft_rt::os::VmRegionInfo::pages_shared_now_private: u32
+pub field runecraft_rt::os::VmRegionInfo::pages_swapped_out: u32
+pub field runecraft_rt::os::VmRegionInfo::protection: i32
+pub field runecraft_rt::os::VmRegionInfo::ref_count: u32
+pub field runecraft_rt::os::VmRegionInfo::share_mode: u8
+pub field runecraft_rt::os::VmRegionInfo::size: u64
+pub field runecraft_rt::os::VmRegionInfo::start: u64
+pub field runecraft_rt::os::VmRegionInfo::user_wired_count: u16
+pub fn runecraft_rt::alloc_guard::RealtimeScope::enter() -> runecraft_rt::alloc_guard::RealtimeScope
+pub fn runecraft_rt::alloc_guard::allocation_count() -> u64
+pub fn runecraft_rt::alloc_guard::in_realtime() -> bool
+pub fn runecraft_rt::alloc_guard::leave_realtime_for_unwind()
+pub fn runecraft_rt::alloc_guard::on_realtime_thread() -> bool
+pub fn runecraft_rt::alloc_guard::prime_thread()
+pub fn runecraft_rt::alloc_guard::thread_primed() -> bool
+pub fn runecraft_rt::arena::ArenaArc::from_fn(place: impl core::convert::Into<runecraft_rt::arena::Place>, len: usize, f: impl core::ops::function::FnMut(usize) -> T) -> runecraft_rt::arena::ArenaArc<[T]>
+pub fn runecraft_rt::arena::ArenaArc::from_slice(place: impl core::convert::Into<runecraft_rt::arena::Place>, src: &[T]) -> runecraft_rt::arena::ArenaArc<[T]> where T: core::clone::Clone
+pub fn runecraft_rt::arena::ArenaArc::ptr_eq(a: &runecraft_rt::arena::ArenaArc<[T]>, b: &runecraft_rt::arena::ArenaArc<[T]>) -> bool
+pub fn runecraft_rt::arena::ArenaArc::strong_count(this: &runecraft_rt::arena::ArenaArc<[T]>) -> usize
+pub fn runecraft_rt::arena::ArenaBox::is_wired(&self) -> bool
+pub fn runecraft_rt::arena::ArenaBox::new(place: impl core::convert::Into<runecraft_rt::arena::Place>, value: T) -> runecraft_rt::arena::ArenaBox<T>
+pub fn runecraft_rt::arena::ArenaBox::owner(&self) -> core::option::Option<runecraft_rt::arena::Owner>
+pub fn runecraft_rt::arena::ArenaSlice::filled(place: impl core::convert::Into<runecraft_rt::arena::Place>, len: usize, value: T) -> runecraft_rt::arena::ArenaSlice<T> where T: core::clone::Clone
+pub fn runecraft_rt::arena::ArenaSlice::from_fn(place: impl core::convert::Into<runecraft_rt::arena::Place>, len: usize, f: impl core::ops::function::FnMut(usize) -> T) -> runecraft_rt::arena::ArenaSlice<T>
+pub fn runecraft_rt::arena::ArenaSlice::from_slice(place: impl core::convert::Into<runecraft_rt::arena::Place>, src: &[T]) -> runecraft_rt::arena::ArenaSlice<T> where T: core::clone::Clone
+pub fn runecraft_rt::arena::ArenaSlice::is_wired(&self) -> bool
+pub fn runecraft_rt::arena::ArenaSlice::owner(&self) -> core::option::Option<runecraft_rt::arena::Owner>
+pub fn runecraft_rt::arena::Place::in_arena(self, arena: &'static runecraft_rt::arena::RtArena) -> runecraft_rt::arena::Place
+pub fn runecraft_rt::arena::Place::line_aligned(self) -> runecraft_rt::arena::Place
+pub fn runecraft_rt::arena::Place::new(owner: runecraft_rt::arena::Owner) -> runecraft_rt::arena::Place
+pub fn runecraft_rt::arena::RtArena::contains(&self, addr: *const u8, len: usize) -> core::option::Option<bool>
+pub fn runecraft_rt::arena::RtArena::drain_orphans(&self) -> usize
+pub fn runecraft_rt::arena::RtArena::global() -> &'static runecraft_rt::arena::RtArena
+pub fn runecraft_rt::arena::RtArena::grow_ahead(&self) -> bool
+pub fn runecraft_rt::arena::RtArena::init(&self)
+pub fn runecraft_rt::arena::RtArena::retry_unwired(&self) -> usize
+pub fn runecraft_rt::arena::RtArena::stats(&self) -> runecraft_rt::arena::ArenaStats
+pub fn runecraft_rt::clock::host_ticks() -> u64
+pub fn runecraft_rt::clock::host_timebase() -> (u32, u32)
+pub fn runecraft_rt::clock::ns_to_ticks(ns: u64) -> u64
+pub fn runecraft_rt::clock::ticks_to_ns(ticks: u64) -> u64
+pub fn runecraft_rt::fpu::FzScope::debug_assert_mode(&self)
+pub fn runecraft_rt::fpu::FzScope::enter() -> runecraft_rt::fpu::FzScope
+pub fn runecraft_rt::fpu::FzScope::saved(&self) -> u64
+pub fn runecraft_rt::fpu::exp10(x: f64) -> f64
+pub fn runecraft_rt::fpu::exp10f(x: f32) -> f32
+pub fn runecraft_rt::fpu::fpcr() -> u64
+pub fn runecraft_rt::fpu::with_fz<R>(f: impl core::ops::function::FnOnce() -> R) -> R
+pub fn runecraft_rt::handoff::BlockCycle::begin(&mut self, frames: u32) -> core::option::Option<runecraft_rt::handoff::capture::BlockWriter<'_>>
+pub fn runecraft_rt::handoff::BlockCycle::capturing(&self) -> bool
+pub fn runecraft_rt::handoff::BlockCycle::epoch(&self) -> u32
+pub fn runecraft_rt::handoff::BlockCycle::note_bounds(&self, head: core::option::Option<u64>, end: u64)
+pub fn runecraft_rt::handoff::BlockWriter::commit(self, stamp: runecraft_rt::handoff::capture::BlockStamp)
+pub fn runecraft_rt::handoff::BlockWriter::remaining(&self) -> usize
+pub fn runecraft_rt::handoff::BlockWriter::write(&mut self, src: &[f32]) -> usize
+pub fn runecraft_rt::handoff::CaptureConsumer::available(&self) -> u64
+pub fn runecraft_rt::handoff::CaptureConsumer::pop_stamp(&mut self) -> core::option::Option<runecraft_rt::handoff::capture::BlockStamp>
+pub fn runecraft_rt::handoff::CaptureConsumer::read(&mut self, dst: &mut [f32]) -> usize
+pub fn runecraft_rt::handoff::CaptureConsumer::shared(&self) -> &runecraft_rt::handoff::capture::CaptureShared
+pub fn runecraft_rt::handoff::CaptureProducer::begin(&mut self, frames: u32) -> core::option::Option<runecraft_rt::handoff::capture::BlockWriter<'_>>
+pub fn runecraft_rt::handoff::CaptureProducer::cycle(&mut self) -> runecraft_rt::handoff::capture::BlockCycle<'_>
+pub fn runecraft_rt::handoff::CaptureProducer::room_frames(&mut self) -> u64
+pub fn runecraft_rt::handoff::CaptureProducer::shared(&self) -> &runecraft_rt::handoff::capture::CaptureShared
+pub fn runecraft_rt::handoff::CaptureProducer::stamp_room(&mut self) -> bool
+pub fn runecraft_rt::handoff::CaptureShared::acked(&self) -> u32
+pub fn runecraft_rt::handoff::CaptureShared::acked_at_least(&self, epoch: u32) -> bool
+pub fn runecraft_rt::handoff::CaptureShared::bytes(&self) -> u64
+pub fn runecraft_rt::handoff::CaptureShared::capacity_frames(&self) -> u64
+pub fn runecraft_rt::handoff::CaptureShared::channels(&self) -> usize
+pub fn runecraft_rt::handoff::CaptureShared::control(&self) -> alloc::rcs::arc::Arc<runecraft_rt::handoff::capture::TakeControl>
+pub fn runecraft_rt::handoff::CaptureShared::fill_frames(&self) -> u64
+pub fn runecraft_rt::handoff::CaptureShared::is_wired(&self) -> bool
+pub fn runecraft_rt::handoff::CaptureShared::lock_error(&self) -> core::option::Option<runecraft_rt::os::LockError>
+pub fn runecraft_rt::handoff::CaptureShared::request_end(&self) -> core::option::Option<u32>
+pub fn runecraft_rt::handoff::CaptureShared::request_epoch(&self, epoch: u32)
+pub fn runecraft_rt::handoff::CaptureShared::request_start(&self, from: u32) -> bool
+pub fn runecraft_rt::handoff::CaptureShared::request_stop(&self, take: u32) -> bool
+pub fn runecraft_rt::handoff::CaptureShared::requested(&self) -> u32
+pub fn runecraft_rt::handoff::CaptureShared::take_end(&self, epoch: u32) -> core::option::Option<u64>
+pub fn runecraft_rt::handoff::CaptureShared::take_head(&self, epoch: u32) -> core::option::Option<u64>
+pub fn runecraft_rt::handoff::Consumer::drain(&mut self) -> runecraft_rt::handoff::Drain<'_, T>
+pub fn runecraft_rt::handoff::Consumer::pop(&mut self) -> core::option::Option<T>
+pub fn runecraft_rt::handoff::ControlGuard::with<R>(&mut self, f: impl core::ops::function::FnOnce(&mut T) -> R) -> R
+pub fn runecraft_rt::handoff::CycleGuard::with<R>(&mut self, f: impl core::ops::function::FnOnce(&mut T) -> R) -> R
+pub fn runecraft_rt::handoff::Exclusive::claim(this: &alloc::rcs::arc::Arc<Self>) -> core::option::Option<runecraft_rt::handoff::ControlGuard<T>>
+pub fn runecraft_rt::handoff::Exclusive::enter(&self) -> core::result::Result<runecraft_rt::handoff::CycleGuard<'_, T>, runecraft_rt::handoff::Late>
+pub fn runecraft_rt::handoff::Exclusive::into_inner(self) -> T
+pub fn runecraft_rt::handoff::Exclusive::late_calls(&self) -> u64
+pub fn runecraft_rt::handoff::Exclusive::new(value: T) -> runecraft_rt::handoff::Exclusive<T>
+pub fn runecraft_rt::handoff::Exclusive::new_shared(value: T) -> alloc::rcs::arc::Arc<runecraft_rt::handoff::Exclusive<T>>
+pub fn runecraft_rt::handoff::Exclusive::owner(&self) -> runecraft_rt::handoff::Owner
+pub fn runecraft_rt::handoff::Peek::header(&self) -> &H
+pub fn runecraft_rt::handoff::Peek::take(self) -> core::option::Option<runecraft_rt::handoff::Taken<H, P>>
+pub fn runecraft_rt::handoff::Producer::capacity(&self) -> usize
+pub fn runecraft_rt::handoff::Producer::has_room(&mut self) -> bool
+pub fn runecraft_rt::handoff::Producer::push(&mut self, v: T) -> core::result::Result<(), T>
+pub fn runecraft_rt::handoff::Producer::push_all(&mut self, vs: &[T]) -> bool where T: core::marker::Copy
+pub fn runecraft_rt::handoff::Publisher::clear_drop_list<T>(&mut self, _proof: &runecraft_rt::handoff::ControlGuard<T>)
+pub fn runecraft_rt::handoff::Publisher::drop_list_full(&self) -> bool
+pub fn runecraft_rt::handoff::Publisher::drop_list_len(&self) -> usize
+pub fn runecraft_rt::handoff::Publisher::epoch(&self) -> u64
+pub fn runecraft_rt::handoff::Publisher::outstanding(&self) -> bool
+pub fn runecraft_rt::handoff::Publisher::poll_adopted(&mut self) -> bool
+pub fn runecraft_rt::handoff::Publisher::publish(&mut self, header: H, payload: P)
+pub fn runecraft_rt::handoff::Publisher::reclaim(&mut self) -> usize
+pub fn runecraft_rt::handoff::Publisher::settle(&mut self) -> core::result::Result<runecraft_rt::handoff::Settled<H, P>, runecraft_rt::handoff::DropListFull>
+pub fn runecraft_rt::handoff::StreamConsumer::advance(&mut self, n: u64)
+pub fn runecraft_rt::handoff::StreamConsumer::epoch_tag(&self) -> u16
+pub fn runecraft_rt::handoff::StreamConsumer::note_late_start(&self)
+pub fn runecraft_rt::handoff::StreamConsumer::read_frame(&self) -> u64
+pub fn runecraft_rt::handoff::StreamConsumer::relocate(&mut self, tag: u16)
+pub fn runecraft_rt::handoff::StreamConsumer::ring(&self) -> &runecraft_rt::handoff::StreamRing
+pub fn runecraft_rt::handoff::StreamConsumer::seek(&mut self, frame: u64) -> bool
+pub fn runecraft_rt::handoff::StreamConsumer::seek_acknowledged(&self) -> bool
+pub fn runecraft_rt::handoff::StreamConsumer::window(&self) -> runecraft_rt::handoff::StreamWindow<'_>
+pub fn runecraft_rt::handoff::StreamProducer::consumer_read(&self) -> u64
+pub fn runecraft_rt::handoff::StreamProducer::follow_epoch(&mut self) -> core::option::Option<(u16, u64)>
+pub fn runecraft_rt::handoff::StreamProducer::push(&mut self, chans: &[&[f32]]) -> usize
+pub fn runecraft_rt::handoff::StreamProducer::ring(&self) -> &runecraft_rt::handoff::StreamRing
+pub fn runecraft_rt::handoff::StreamProducer::room(&self) -> u64
+pub fn runecraft_rt::handoff::StreamProducer::set_end(&mut self, frame: u64)
+pub fn runecraft_rt::handoff::StreamProducer::skip_to(&mut self, frame: u64)
+pub fn runecraft_rt::handoff::StreamProducer::tag(&self) -> u16
+pub fn runecraft_rt::handoff::StreamProducer::write_frame(&self) -> u64
+pub fn runecraft_rt::handoff::StreamRing::bytes(&self) -> u64
+pub fn runecraft_rt::handoff::StreamRing::capacity_frames(&self) -> u64
+pub fn runecraft_rt::handoff::StreamRing::channels(&self) -> usize
+pub fn runecraft_rt::handoff::StreamRing::consumer_epoch(&self) -> (u16, u64)
+pub fn runecraft_rt::handoff::StreamRing::fill(&self) -> u64
+pub fn runecraft_rt::handoff::StreamRing::is_wired(&self) -> bool
+pub fn runecraft_rt::handoff::StreamRing::kill(&self, frame: u64)
+pub fn runecraft_rt::handoff::StreamRing::killed_at(&self) -> core::option::Option<u64>
+pub fn runecraft_rt::handoff::StreamRing::late_starts(&self) -> u64
+pub fn runecraft_rt::handoff::StreamRing::lock_error(&self) -> core::option::Option<runecraft_rt::os::LockError>
+pub fn runecraft_rt::handoff::StreamRing::producer_run(&self) -> (u16, u64)
+pub fn runecraft_rt::handoff::StreamRing::read_frame(&self) -> u64
+pub fn runecraft_rt::handoff::StreamWindow::copy(&self, ch: usize, offset: u64, dst: &mut [f32]) -> usize
+pub fn runecraft_rt::handoff::StreamWindow::playable(&self) -> u64
+pub fn runecraft_rt::handoff::TakeControl::generation(&self) -> u64
+pub fn runecraft_rt::handoff::TakeControl::requested(&self) -> u32
+pub fn runecraft_rt::handoff::TakeControl::stop(&self, take: u32) -> runecraft_rt::handoff::capture::StopAnswer
+pub fn runecraft_rt::handoff::TakeControl::supersede(&self) -> u32
+pub fn runecraft_rt::handoff::TakeControl::superseded(&self) -> bool
+pub fn runecraft_rt::handoff::Taken::adopt_directly(header: H, payload: P) -> runecraft_rt::handoff::Taken<H, P>
+pub fn runecraft_rt::handoff::Taken::header(&self) -> &H
+pub fn runecraft_rt::handoff::Taken::into_parts(self) -> (H, P)
+pub fn runecraft_rt::handoff::Taken::payload(&self) -> &P
+pub fn runecraft_rt::handoff::Taken::payload_mut(&mut self) -> &mut P
+pub fn runecraft_rt::handoff::Taker::end_cycle(&mut self)
+pub fn runecraft_rt::handoff::Taker::peek(&mut self) -> core::option::Option<runecraft_rt::handoff::Peek<'_, H, P>>
+pub fn runecraft_rt::handoff::capture::BlockCycle::begin(&mut self, frames: u32) -> core::option::Option<runecraft_rt::handoff::capture::BlockWriter<'_>>
+pub fn runecraft_rt::handoff::capture::BlockCycle::capturing(&self) -> bool
+pub fn runecraft_rt::handoff::capture::BlockCycle::epoch(&self) -> u32
+pub fn runecraft_rt::handoff::capture::BlockCycle::note_bounds(&self, head: core::option::Option<u64>, end: u64)
+pub fn runecraft_rt::handoff::capture::BlockWriter::commit(self, stamp: runecraft_rt::handoff::capture::BlockStamp)
+pub fn runecraft_rt::handoff::capture::BlockWriter::remaining(&self) -> usize
+pub fn runecraft_rt::handoff::capture::BlockWriter::write(&mut self, src: &[f32]) -> usize
+pub fn runecraft_rt::handoff::capture::CaptureConsumer::available(&self) -> u64
+pub fn runecraft_rt::handoff::capture::CaptureConsumer::pop_stamp(&mut self) -> core::option::Option<runecraft_rt::handoff::capture::BlockStamp>
+pub fn runecraft_rt::handoff::capture::CaptureConsumer::read(&mut self, dst: &mut [f32]) -> usize
+pub fn runecraft_rt::handoff::capture::CaptureConsumer::shared(&self) -> &runecraft_rt::handoff::capture::CaptureShared
+pub fn runecraft_rt::handoff::capture::CaptureProducer::begin(&mut self, frames: u32) -> core::option::Option<runecraft_rt::handoff::capture::BlockWriter<'_>>
+pub fn runecraft_rt::handoff::capture::CaptureProducer::cycle(&mut self) -> runecraft_rt::handoff::capture::BlockCycle<'_>
+pub fn runecraft_rt::handoff::capture::CaptureProducer::room_frames(&mut self) -> u64
+pub fn runecraft_rt::handoff::capture::CaptureProducer::shared(&self) -> &runecraft_rt::handoff::capture::CaptureShared
+pub fn runecraft_rt::handoff::capture::CaptureProducer::stamp_room(&mut self) -> bool
+pub fn runecraft_rt::handoff::capture::CaptureShared::acked(&self) -> u32
+pub fn runecraft_rt::handoff::capture::CaptureShared::acked_at_least(&self, epoch: u32) -> bool
+pub fn runecraft_rt::handoff::capture::CaptureShared::bytes(&self) -> u64
+pub fn runecraft_rt::handoff::capture::CaptureShared::capacity_frames(&self) -> u64
+pub fn runecraft_rt::handoff::capture::CaptureShared::channels(&self) -> usize
+pub fn runecraft_rt::handoff::capture::CaptureShared::control(&self) -> alloc::rcs::arc::Arc<runecraft_rt::handoff::capture::TakeControl>
+pub fn runecraft_rt::handoff::capture::CaptureShared::fill_frames(&self) -> u64
+pub fn runecraft_rt::handoff::capture::CaptureShared::is_wired(&self) -> bool
+pub fn runecraft_rt::handoff::capture::CaptureShared::lock_error(&self) -> core::option::Option<runecraft_rt::os::LockError>
+pub fn runecraft_rt::handoff::capture::CaptureShared::request_end(&self) -> core::option::Option<u32>
+pub fn runecraft_rt::handoff::capture::CaptureShared::request_epoch(&self, epoch: u32)
+pub fn runecraft_rt::handoff::capture::CaptureShared::request_start(&self, from: u32) -> bool
+pub fn runecraft_rt::handoff::capture::CaptureShared::request_stop(&self, take: u32) -> bool
+pub fn runecraft_rt::handoff::capture::CaptureShared::requested(&self) -> u32
+pub fn runecraft_rt::handoff::capture::CaptureShared::take_end(&self, epoch: u32) -> core::option::Option<u64>
+pub fn runecraft_rt::handoff::capture::CaptureShared::take_head(&self, epoch: u32) -> core::option::Option<u64>
+pub fn runecraft_rt::handoff::capture::TakeControl::generation(&self) -> u64
+pub fn runecraft_rt::handoff::capture::TakeControl::requested(&self) -> u32
+pub fn runecraft_rt::handoff::capture::TakeControl::stop(&self, take: u32) -> runecraft_rt::handoff::capture::StopAnswer
+pub fn runecraft_rt::handoff::capture::TakeControl::supersede(&self) -> u32
+pub fn runecraft_rt::handoff::capture::TakeControl::superseded(&self) -> bool
+pub fn runecraft_rt::handoff::capture::capture_rings(frames: usize, channels: usize, stamps: usize) -> core::result::Result<(runecraft_rt::handoff::capture::CaptureProducer, runecraft_rt::handoff::capture::CaptureConsumer, alloc::rcs::arc::Arc<runecraft_rt::handoff::capture::CaptureShared>), runecraft_rt::os::MapError>
+pub fn runecraft_rt::handoff::capture_rings(frames: usize, channels: usize, stamps: usize) -> core::result::Result<(runecraft_rt::handoff::capture::CaptureProducer, runecraft_rt::handoff::capture::CaptureConsumer, alloc::rcs::arc::Arc<runecraft_rt::handoff::capture::CaptureShared>), runecraft_rt::os::MapError>
+pub fn runecraft_rt::handoff::mailbox<H: core::marker::Send + core::marker::Sync, P: core::marker::Send>(drop_list_cap: usize) -> (runecraft_rt::handoff::Publisher<H, P>, runecraft_rt::handoff::Taker<H, P>)
+pub fn runecraft_rt::handoff::rebase_unused(p: &mut runecraft_rt::handoff::StreamProducer, c: &mut runecraft_rt::handoff::StreamConsumer, first: u64)
+pub fn runecraft_rt::handoff::ring<T: core::marker::Send>(capacity: usize) -> (runecraft_rt::handoff::Producer<T>, runecraft_rt::handoff::Consumer<T>)
+pub fn runecraft_rt::handoff::stream_ring(frames: usize, channels: usize) -> core::result::Result<(runecraft_rt::handoff::StreamProducer, runecraft_rt::handoff::StreamConsumer, alloc::rcs::arc::Arc<runecraft_rt::handoff::StreamRing>), runecraft_rt::os::MapError>
+pub fn runecraft_rt::handoff::stream_ring_at(frames: usize, channels: usize, first: u64) -> core::result::Result<(runecraft_rt::handoff::StreamProducer, runecraft_rt::handoff::StreamConsumer, alloc::rcs::arc::Arc<runecraft_rt::handoff::StreamRing>), runecraft_rt::os::MapError>
+pub fn runecraft_rt::os::ImageSegment::addr(&self) -> usize
+pub fn runecraft_rt::os::ImageSegment::name(&self) -> &'static str
+pub fn runecraft_rt::os::ImageSegment::size(&self) -> usize
+pub fn runecraft_rt::os::LockError::new(bytes: usize, errno: i32) -> runecraft_rt::os::LockError
+pub fn runecraft_rt::os::LockedRegion::abort_unlock(&self)
+pub fn runecraft_rt::os::LockedRegion::as_bytes(&self) -> &[u8]
+pub fn runecraft_rt::os::LockedRegion::as_bytes_mut(&mut self) -> &mut [u8]
+pub fn runecraft_rt::os::LockedRegion::as_f32(&self) -> &[f32]
+pub fn runecraft_rt::os::LockedRegion::as_f32_mut(&mut self) -> &mut [f32]
+pub fn runecraft_rt::os::LockedRegion::begin_unlock(&self) -> bool
+pub fn runecraft_rt::os::LockedRegion::finish_unlock(&self)
+pub fn runecraft_rt::os::LockedRegion::is_empty(&self) -> bool
+pub fn runecraft_rt::os::LockedRegion::is_locked(&self) -> bool
+pub fn runecraft_rt::os::LockedRegion::len(&self) -> usize
+pub fn runecraft_rt::os::LockedRegion::live_mapped_bytes() -> usize
+pub fn runecraft_rt::os::LockedRegion::live_wired_bytes() -> usize
+pub fn runecraft_rt::os::LockedRegion::lock(&self) -> core::result::Result<(), runecraft_rt::os::LockError>
+pub fn runecraft_rt::os::LockedRegion::map(bytes: usize) -> core::result::Result<runecraft_rt::os::LockedRegion, runecraft_rt::os::MapError>
+pub fn runecraft_rt::os::LockedRegion::mapped_len(&self) -> usize
+pub fn runecraft_rt::os::LockedRegion::resident_pages(&self) -> usize
+pub fn runecraft_rt::os::LockedRegion::unlock(&self)
+pub fn runecraft_rt::os::MapError::new(bytes: usize, errno: i32) -> runecraft_rt::os::MapError
+pub fn runecraft_rt::os::NofileLimit::new(soft: u64, hard: u64) -> runecraft_rt::os::NofileLimit
+pub fn runecraft_rt::os::NofileRaise::new(before: runecraft_rt::os::NofileLimit, after: runecraft_rt::os::NofileLimit, target: u64, refused: core::option::Option<i32>) -> runecraft_rt::os::NofileRaise
+pub fn runecraft_rt::os::ProcessMemory::new(resident: u64, footprint: u64, wired: u64) -> runecraft_rt::os::ProcessMemory
+pub fn runecraft_rt::os::QosClass::from_raw(v: u32) -> runecraft_rt::os::QosClass
+pub fn runecraft_rt::os::RoleDenied::new(class: runecraft_rt::os::ThreadClass, error: core::option::Option<i32>) -> runecraft_rt::os::RoleDenied
+pub fn runecraft_rt::os::RoleGrant::got(&self) -> runecraft_rt::os::Granted
+pub fn runecraft_rt::os::RoleGrant::keep_for_thread(self)
+pub fn runecraft_rt::os::StackWater::new(used: usize, floor: usize, size: usize) -> runecraft_rt::os::StackWater
+pub fn runecraft_rt::os::Wired::from_fn(len: usize, wire: bool, f: impl core::ops::function::FnMut(usize) -> T) -> runecraft_rt::os::Wired<T>
+pub fn runecraft_rt::os::Wired::is_wired(&self) -> bool
+pub fn runecraft_rt::os::Wired::rewire(&self) -> bool
+pub fn runecraft_rt::os::WiredRange::is_empty(&self) -> bool
+pub fn runecraft_rt::os::WiredRange::len(&self) -> usize
+pub fn runecraft_rt::os::WiredRange::start_addr(&self) -> usize
+pub fn runecraft_rt::os::available_memory() -> core::option::Option<u64>
+pub fn runecraft_rt::os::image_segment_prefix(seg: &runecraft_rt::os::ImageSegment, bytes: usize) -> runecraft_rt::os::ImageSegment
+pub fn runecraft_rt::os::image_segments() -> alloc::vec::Vec<runecraft_rt::os::ImageSegment>
+pub fn runecraft_rt::os::lock_image_segment(seg: &runecraft_rt::os::ImageSegment) -> core::result::Result<(), runecraft_rt::os::LockError>
+pub fn runecraft_rt::os::memlock_limit() -> core::option::Option<runecraft_rt::os::NofileLimit>
+pub fn runecraft_rt::os::memory_pressure_level() -> core::option::Option<u32>
+pub fn runecraft_rt::os::minor_faults() -> u64
+pub fn runecraft_rt::os::nofile_limit() -> core::option::Option<runecraft_rt::os::NofileLimit>
+pub fn runecraft_rt::os::page_size() -> usize
+pub fn runecraft_rt::os::physical_memory() -> core::option::Option<u64>
+pub fn runecraft_rt::os::prefault<T: core::marker::Copy>(buf: &mut [T], value: T)
+pub fn runecraft_rt::os::prefault_in_place<T>(buf: &mut [T])
+pub fn runecraft_rt::os::prefault_spare<T>(v: &mut alloc::vec::Vec<T>)
+pub fn runecraft_rt::os::prefaulted<T: core::marker::Copy>(value: T, n: usize) -> alloc::boxed::Box<[T]>
+pub fn runecraft_rt::os::process_memory() -> core::option::Option<runecraft_rt::os::ProcessMemory>
+pub fn runecraft_rt::os::process_memory_of(pid: u32) -> core::option::Option<runecraft_rt::os::ProcessMemory>
+pub fn runecraft_rt::os::promote_current(class: runecraft_rt::os::ThreadClass) -> core::result::Result<runecraft_rt::os::RoleGrant, runecraft_rt::os::RoleDenied>
+pub fn runecraft_rt::os::raise_memlock_soft_limit() -> core::option::Option<runecraft_rt::os::NofileRaise>
+pub fn runecraft_rt::os::raise_nofile_soft_limit(ceiling: u64) -> core::option::Option<runecraft_rt::os::NofileRaise>
+pub fn runecraft_rt::os::set_memlock_soft_limit(bytes: u64) -> bool
+pub fn runecraft_rt::os::set_thread_qos_user_initiated() -> bool
+pub fn runecraft_rt::os::set_thread_qos_user_interactive() -> bool
+pub fn runecraft_rt::os::set_thread_qos_utility() -> core::io::error::Result<()>
+pub fn runecraft_rt::os::set_time_constraint(period: core::time::Duration, computation: core::time::Duration, constraint: core::time::Duration) -> bool
+pub fn runecraft_rt::os::stack_bounds() -> core::option::Option<(usize, usize)>
+pub fn runecraft_rt::os::stack_high_water(probe: impl core::ops::function::FnOnce()) -> core::option::Option<runecraft_rt::os::StackWater>
+pub fn runecraft_rt::os::thread_qos_class() -> core::option::Option<runecraft_rt::os::QosClass>
+pub fn runecraft_rt::os::unlock_image_segment(seg: &runecraft_rt::os::ImageSegment) -> core::result::Result<(), runecraft_rt::os::LockError>
+pub fn runecraft_rt::os::user_wire_limits() -> (core::option::Option<u64>, core::option::Option<u64>)
+pub fn runecraft_rt::os::vm_region_info(addr: usize) -> core::option::Option<runecraft_rt::os::VmRegionInfo>
+pub fn runecraft_rt::os::wire_stack_top(bytes: usize) -> core::result::Result<runecraft_rt::os::WiredRange, runecraft_rt::os::LockError>
+pub fn runecraft_rt::os::wired_range_bytes() -> usize
+pub fn runecraft_rt::os::write_stderr_raw(bytes: &[u8])
+pub fn runecraft_rt::rt_lock::WiredLock::get_mut(&mut self) -> &mut T
+pub fn runecraft_rt::rt_lock::WiredLock::into_inner(self) -> T
+pub fn runecraft_rt::rt_lock::WiredLock::is_locked(&self) -> bool
+pub fn runecraft_rt::rt_lock::WiredLock::lock(&self) -> runecraft_rt::rt_lock::WiredLockGuard<'_, T>
+pub fn runecraft_rt::rt_lock::WiredLock::new(value: T) -> runecraft_rt::rt_lock::WiredLock<T>
+pub fn runecraft_rt::rt_lock::WiredLock::try_lock(&self) -> core::option::Option<runecraft_rt::rt_lock::WiredLockGuard<'_, T>>
+pub fn runecraft_rt::stderr::write_to<W: core::io::write::Write>(out: W, args: core::fmt::Arguments<'_>, newline: bool)
+pub macro runecraft_rt::safe_eprint!
+pub macro runecraft_rt::safe_eprintln!
+pub macro runecraft_rt::safe_print!
+pub macro runecraft_rt::safe_println!
+pub mod runecraft_rt::alloc_guard
+pub mod runecraft_rt::arena
+pub mod runecraft_rt::clock
+pub mod runecraft_rt::fpu
+pub mod runecraft_rt::handoff
+pub mod runecraft_rt::handoff::capture
+pub mod runecraft_rt::os
+pub mod runecraft_rt::rt_lock
+pub mod runecraft_rt::stderr
+pub struct runecraft_rt::alloc_guard::GuardedAlloc;
+pub struct runecraft_rt::alloc_guard::RealtimeScope {private fields}
+pub struct runecraft_rt::arena::ArenaArc<S: ?core::marker::Sized + runecraft_rt::arena::ArcTarget> {private fields}
+pub struct runecraft_rt::arena::ArenaBox<T> {private fields}
+pub struct runecraft_rt::arena::ArenaSlice<T> {private fields}
+pub struct runecraft_rt::arena::Place {private fields}
+pub struct runecraft_rt::arena::RtArena {private fields}
+pub struct runecraft_rt::fpu::FzScope {private fields}
+pub struct runecraft_rt::handoff::BlockCycle<'a> {private fields}
+pub struct runecraft_rt::handoff::BlockWriter<'a> {private fields}
+pub struct runecraft_rt::handoff::CaptureConsumer {private fields}
+pub struct runecraft_rt::handoff::CaptureProducer {private fields}
+pub struct runecraft_rt::handoff::CaptureShared {private fields}
+pub struct runecraft_rt::handoff::Consumer<T> {private fields}
+pub struct runecraft_rt::handoff::ControlGuard<T> {private fields}
+pub struct runecraft_rt::handoff::CycleGuard<'a, T> {private fields}
+pub struct runecraft_rt::handoff::Drain<'a, T: core::marker::Send> {private fields}
+pub struct runecraft_rt::handoff::DropListFull;
+pub struct runecraft_rt::handoff::Exclusive<T> {private fields}
+pub struct runecraft_rt::handoff::Late;
+pub struct runecraft_rt::handoff::Parcel<H, P> {private fields}
+pub struct runecraft_rt::handoff::Peek<'a, H, P> {private fields}
+pub struct runecraft_rt::handoff::Producer<T> {private fields}
+pub struct runecraft_rt::handoff::Publisher<H, P> {private fields}
+pub struct runecraft_rt::handoff::StreamConsumer {private fields}
+pub struct runecraft_rt::handoff::StreamProducer {private fields}
+pub struct runecraft_rt::handoff::StreamRing {private fields}
+pub struct runecraft_rt::handoff::StreamWindow<'a> {private fields}
+pub struct runecraft_rt::handoff::TakeControl {private fields}
+pub struct runecraft_rt::handoff::Taken<H, P> {private fields}
+pub struct runecraft_rt::handoff::Taker<H, P> {private fields}
+pub struct runecraft_rt::handoff::capture::BlockCycle<'a> {private fields}
+pub struct runecraft_rt::handoff::capture::BlockWriter<'a> {private fields}
+pub struct runecraft_rt::handoff::capture::CaptureConsumer {private fields}
+pub struct runecraft_rt::handoff::capture::CaptureProducer {private fields}
+pub struct runecraft_rt::handoff::capture::CaptureShared {private fields}
+pub struct runecraft_rt::handoff::capture::TakeControl {private fields}
+pub struct runecraft_rt::os::ImageSegment {private fields}
+pub struct runecraft_rt::os::LockedRegion {private fields}
+pub struct runecraft_rt::os::Wired<T> {private fields}
+pub struct runecraft_rt::os::WiredRange {private fields}
+pub struct runecraft_rt::rt_lock::WiredLock<T> {private fields}
+pub struct runecraft_rt::rt_lock::WiredLockGuard<'a, T> {private fields}
+pub trait runecraft_rt::arena::ArcTarget: runecraft_rt::arena::sealed::Sealed
+pub trait runecraft_rt::arena::RtMem
+pub type runecraft_rt::arena::ArcTarget::Elem
+pub type runecraft_rt::fpu::DenormalScope = runecraft_rt::fpu::FzScope
+pub unsafe fn runecraft_rt::os::wire_range(addr: *const u8, len: usize) -> core::result::Result<runecraft_rt::os::WiredRange, runecraft_rt::os::LockError>
+pub use runecraft_rt::handoff::BOUND_FRAME_MAX = capture::BOUND_FRAME_MAX
+pub use runecraft_rt::handoff::BlockCycle = capture::BlockCycle
+pub use runecraft_rt::handoff::BlockStamp = capture::BlockStamp
+pub use runecraft_rt::handoff::BlockWriter = capture::BlockWriter
+pub use runecraft_rt::handoff::CaptureConsumer = capture::CaptureConsumer
+pub use runecraft_rt::handoff::CaptureProducer = capture::CaptureProducer
+pub use runecraft_rt::handoff::CaptureShared = capture::CaptureShared
+pub use runecraft_rt::handoff::STAMP_CLOCK_RESET = capture::STAMP_CLOCK_RESET
+pub use runecraft_rt::handoff::STAMP_FORWARD_JUMP = capture::STAMP_FORWARD_JUMP
+pub use runecraft_rt::handoff::STAMP_RING_ENTRIES = capture::STAMP_RING_ENTRIES
+pub use runecraft_rt::handoff::SUPERSEDED = capture::SUPERSEDED
+pub use runecraft_rt::handoff::StopAnswer = capture::StopAnswer
+pub use runecraft_rt::handoff::TakeControl = capture::TakeControl
+pub use runecraft_rt::handoff::capture_rings = capture::capture_rings
+pub variant runecraft_rt::arena::Owner::Bridge = 2
+pub variant runecraft_rt::arena::Owner::Control = 0
+pub variant runecraft_rt::arena::Owner::Host = 4
+pub variant runecraft_rt::arena::Owner::Log = 1
+pub variant runecraft_rt::arena::Owner::Render = 3
+pub variant runecraft_rt::handoff::Owner::Control
+pub variant runecraft_rt::handoff::Owner::Idle
+pub variant runecraft_rt::handoff::Owner::InCycle
+pub variant runecraft_rt::handoff::Settled::Adopted
+pub variant runecraft_rt::handoff::Settled::Retracted(H, P)
+pub variant runecraft_rt::handoff::StopAnswer::AlreadyEnded
+pub variant runecraft_rt::handoff::StopAnswer::NotStarted
+pub variant runecraft_rt::handoff::StopAnswer::Stale
+pub variant runecraft_rt::handoff::StopAnswer::Stopped
+pub variant runecraft_rt::handoff::capture::StopAnswer::AlreadyEnded
+pub variant runecraft_rt::handoff::capture::StopAnswer::NotStarted
+pub variant runecraft_rt::handoff::capture::StopAnswer::Stale
+pub variant runecraft_rt::handoff::capture::StopAnswer::Stopped
+pub variant runecraft_rt::os::Granted::Class(runecraft_rt::os::QosClass)
+pub variant runecraft_rt::os::Granted::Deadline
+pub variant runecraft_rt::os::QosClass::Background
+pub variant runecraft_rt::os::QosClass::Default
+pub variant runecraft_rt::os::QosClass::Other(u32)
+pub variant runecraft_rt::os::QosClass::Unspecified
+pub variant runecraft_rt::os::QosClass::UserInitiated
+pub variant runecraft_rt::os::QosClass::UserInteractive
+pub variant runecraft_rt::os::QosClass::Utility
+pub variant runecraft_rt::os::ThreadClass::Interactive
+pub variant runecraft_rt::os::ThreadClass::Realtime {}
+pub variant runecraft_rt::os::ThreadClass::UserInitiated
+pub variant runecraft_rt::os::ThreadClass::Utility

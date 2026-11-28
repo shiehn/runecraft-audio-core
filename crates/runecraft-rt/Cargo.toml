@@ -1,0 +1,59 @@
+[package]
+name = "runecraft-rt"
+description = "The realtime floor: the no-allocation guard, the wired arena, the control <-> callback handovers, the one-word realtime lock, the host clock, the FPCR scope, the memory and thread calls a realtime thread needs, and a stderr line writer that never panics; unsafe code, libc only (and windows-sys on Windows)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
+# Loom models of `handoff` and `rt_lock`. Only under RUSTFLAGS="--cfg loom"; never in a normal build, so never in a
+# shipped binary.
+[target.'cfg(loom)'.dependencies]
+loom = "0.7"
+
+# The guard in test builds (alloc_guard's module docs): a violation `_exit`s with `N1_VIOLATION_EXIT` after its message
+# instead of aborting, so a positive control writes no crash report. Enabled only from dev-dependencies, so a build of
+# any binary never has it; every build without it keeps the abort unchanged.
+[features]
+lab-death = []
+
+[dev-dependencies]
+runecraft-rt = { path = ".", features = ["lab-death"] }
+
+# The mutation checks of this crate (each built with RUSTFLAGS="--cfg <mutant>" in a separate target dir; never in a
+# normal build: all are cfgs nothing sets):
+# src/os.rs: mutant_no_prefault makes the prefault calls no-ops (the host application's prefault tests must fail);
+# mutant_wired_range_kept makes a WiredRange's Drop skip its munlock (the host application's wired-range
+# test must fail).
+# src/arena.rs: mutant_arena_free_inline makes an arena handle's Drop free inline on a realtime thread too
+# (tests/arena_unwind.rs must fail).
+# src/rt_lock.rs: mutant_rt_lock_blocks (try_lock waits) and mutant_rt_lock_allocates (it allocates):
+# tests/rt_lock.rs must fail under each; mutant_rt_lock_acquire_only restores (Acquire, Relaxed): the loom
+# model of a lock user (summoner-plugin's handover) must fail its two forced-take models.
+# src/handoff.rs: mutant_handover_relaxed, mutant_window_no_lap_bound, mutant_seek_unacked (the loom
+# models and the stream ring tests name them); src/handoff/capture.rs: mutant_capture_frames_without_stamp
+# (the host application's capture placement test must fail). src/os.rs: mutant_role_always_granted (every thread class
+# reads as granted) fails the_role_api_reports_what_the_calls_report.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)", "cfg(mutant_no_prefault)", "cfg(mutant_wired_range_kept)", "cfg(mutant_arena_free_inline)", "cfg(mutant_rt_lock_blocks)", "cfg(mutant_rt_lock_allocates)", "cfg(mutant_rt_lock_acquire_only)", "cfg(mutant_handover_relaxed)", "cfg(mutant_window_no_lap_bound)", "cfg(mutant_seek_unacked)", "cfg(mutant_capture_frames_without_stamp)", "cfg(mutant_role_always_granted)", "cfg(mutant_memlock_soft_ignored)"] }
+
+# The crate's running example (S4): `cargo run -p runecraft-rt --example meter_ring`; `test = true`, so `cargo test` runs it too.
+[[example]]
+name = "meter_ring"
+test = true

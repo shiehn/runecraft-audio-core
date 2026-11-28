@@ -1,0 +1,19 @@
+[package]
+name = "runecraft-contracts"
+description = "Plain data shared by the toolkit's crates and the processes they link into: the diagnostic log's levels, areas, area keys, vocabulary, records, realtime event layout and sink trait; no dependencies, no unsafe code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+# The mutation check (RUSTFLAGS="--cfg mutant_vocab_unchecked", never in a normal build): `Vocab::check` takes two
+# areas with one word; `a_vocabulary_that_breaks_the_grammar_is_refused` must fail.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(mutant_vocab_unchecked)"] }
+
+# The README quick start (tests/readme.rs checks the README shows it byte for byte); `cargo test` runs it.
+[[example]]
+name = "runecraft_contracts_quickstart"
+test = true

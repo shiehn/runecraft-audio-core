@@ -1,0 +1,163 @@
+# The public API of runecraft-contracts (tools/public-api.py; rustdoc JSON format_version 61, target aarch64-apple-darwin).
+# Regenerate: tools/public-api.py gen runecraft-contracts; check: tools/public-api.py check.
+#[non_exhaustive] pub struct runecraft_contracts::log::Vocab
+#[repr(C)] pub struct runecraft_contracts::log::RtEvent
+#[repr(u8)] pub enum runecraft_contracts::log::Level
+impl core::clone::Clone for runecraft_contracts::digest::NoStateHash
+impl core::clone::Clone for runecraft_contracts::log::Area
+impl core::clone::Clone for runecraft_contracts::log::AreaKey
+impl core::clone::Clone for runecraft_contracts::log::Level
+impl core::clone::Clone for runecraft_contracts::log::NullSink
+impl core::clone::Clone for runecraft_contracts::log::RtEvent
+impl core::clone::Clone for runecraft_contracts::log::Value
+impl core::clone::Clone for runecraft_contracts::log::Vocab
+impl core::clone::TrivialClone for runecraft_contracts::digest::NoStateHash
+impl core::clone::TrivialClone for runecraft_contracts::log::Area
+impl core::clone::TrivialClone for runecraft_contracts::log::AreaKey
+impl core::clone::TrivialClone for runecraft_contracts::log::Level
+impl core::clone::TrivialClone for runecraft_contracts::log::NullSink
+impl core::clone::TrivialClone for runecraft_contracts::log::RtEvent
+impl core::clone::TrivialClone for runecraft_contracts::log::Vocab
+impl core::cmp::Eq for runecraft_contracts::log::Area
+impl core::cmp::Eq for runecraft_contracts::log::Level
+impl core::cmp::Eq for runecraft_contracts::log::RtEvent
+impl core::cmp::Ord for runecraft_contracts::log::Level
+impl core::cmp::PartialEq for runecraft_contracts::log::Area
+impl core::cmp::PartialEq for runecraft_contracts::log::Level
+impl core::cmp::PartialEq for runecraft_contracts::log::RtEvent
+impl core::cmp::PartialEq for runecraft_contracts::log::Value
+impl core::cmp::PartialOrd for runecraft_contracts::log::Level
+impl core::convert::From<&alloc::string::String> for runecraft_contracts::log::Value
+impl core::convert::From<&str> for runecraft_contracts::log::Value
+impl core::convert::From<alloc::string::String> for runecraft_contracts::log::Value
+impl core::convert::From<bool> for runecraft_contracts::log::Value
+impl core::convert::From<f32> for runecraft_contracts::log::Value
+impl core::convert::From<f64> for runecraft_contracts::log::Value
+impl core::convert::From<i16> for runecraft_contracts::log::Value
+impl core::convert::From<i32> for runecraft_contracts::log::Value
+impl core::convert::From<i64> for runecraft_contracts::log::Value
+impl core::convert::From<i8> for runecraft_contracts::log::Value
+impl core::convert::From<isize> for runecraft_contracts::log::Value
+impl core::convert::From<u16> for runecraft_contracts::log::Value
+impl core::convert::From<u32> for runecraft_contracts::log::Value
+impl core::convert::From<u64> for runecraft_contracts::log::Value
+impl core::convert::From<u8> for runecraft_contracts::log::Value
+impl core::convert::From<usize> for runecraft_contracts::log::Value
+impl core::default::Default for runecraft_contracts::digest::NoStateHash
+impl core::default::Default for runecraft_contracts::log::NullSink
+impl core::default::Default for runecraft_contracts::log::RtEvent
+impl core::fmt::Debug for runecraft_contracts::digest::NoStateHash
+impl core::fmt::Debug for runecraft_contracts::log::Area
+impl core::fmt::Debug for runecraft_contracts::log::AreaKey
+impl core::fmt::Debug for runecraft_contracts::log::Event
+impl core::fmt::Debug for runecraft_contracts::log::Level
+impl core::fmt::Debug for runecraft_contracts::log::NullSink
+impl core::fmt::Debug for runecraft_contracts::log::RtEvent
+impl core::fmt::Debug for runecraft_contracts::log::Value
+impl core::fmt::Debug for runecraft_contracts::log::Vocab
+impl core::hash::Hash for runecraft_contracts::log::Area
+impl core::hash::Hash for runecraft_contracts::log::Level
+impl core::marker::Copy for runecraft_contracts::digest::NoStateHash
+impl core::marker::Copy for runecraft_contracts::log::Area
+impl core::marker::Copy for runecraft_contracts::log::AreaKey
+impl core::marker::Copy for runecraft_contracts::log::Level
+impl core::marker::Copy for runecraft_contracts::log::NullSink
+impl core::marker::Copy for runecraft_contracts::log::RtEvent
+impl core::marker::Copy for runecraft_contracts::log::Vocab
+impl core::marker::Send for runecraft_contracts::digest::NoStateHash
+impl core::marker::Send for runecraft_contracts::log::Area
+impl core::marker::Send for runecraft_contracts::log::AreaKey
+impl core::marker::Send for runecraft_contracts::log::Event
+impl core::marker::Send for runecraft_contracts::log::Level
+impl core::marker::Send for runecraft_contracts::log::NullSink
+impl core::marker::Send for runecraft_contracts::log::RtEvent
+impl core::marker::Send for runecraft_contracts::log::Value
+impl core::marker::Send for runecraft_contracts::log::Vocab
+impl core::marker::Sync for runecraft_contracts::digest::NoStateHash
+impl core::marker::Sync for runecraft_contracts::log::Area
+impl core::marker::Sync for runecraft_contracts::log::AreaKey
+impl core::marker::Sync for runecraft_contracts::log::Event
+impl core::marker::Sync for runecraft_contracts::log::Level
+impl core::marker::Sync for runecraft_contracts::log::NullSink
+impl core::marker::Sync for runecraft_contracts::log::RtEvent
+impl core::marker::Sync for runecraft_contracts::log::Value
+impl core::marker::Sync for runecraft_contracts::log::Vocab
+impl runecraft_contracts::digest::StateHasher for runecraft_contracts::digest::NoStateHash
+impl runecraft_contracts::log::LogSink for runecraft_contracts::log::NullSink
+impl<'a> core::clone::Clone for runecraft_contracts::log::Record<'a>
+impl<'a> core::fmt::Debug for runecraft_contracts::log::Record<'a>
+impl<'a> core::marker::Send for runecraft_contracts::log::Record<'a>
+impl<'a> core::marker::Sync for runecraft_contracts::log::Record<'a>
+impl<T: core::convert::Into<runecraft_contracts::log::Value>> core::convert::From<core::option::Option<T>> for runecraft_contracts::log::Value
+pub const fn runecraft_contracts::log::Area::from_u8_const(v: u8) -> runecraft_contracts::log::Area
+pub const fn runecraft_contracts::log::Area::id(self) -> u8
+pub const fn runecraft_contracts::log::AreaKey::new(word: &'static core::sync::atomic::AtomicU64, nibble: u8) -> runecraft_contracts::log::AreaKey
+pub const fn runecraft_contracts::log::AreaKey::nibble(self) -> u8
+pub const fn runecraft_contracts::log::Vocab::check(&self) -> core::result::Result<(), &'static str>
+pub const fn runecraft_contracts::log::Vocab::new(areas: [&'static str; 16], meta_area: runecraft_contracts::log::Area, events: &'static [runecraft_contracts::log::Event]) -> runecraft_contracts::log::Vocab
+pub const fn runecraft_contracts::log::Vocab::with_env(self, levels: &'static str, salt: &'static str) -> runecraft_contracts::log::Vocab
+pub const fn runecraft_contracts::log::Vocab::with_folder(self, folder: &'static str) -> runecraft_contracts::log::Vocab
+pub const fn runecraft_contracts::log::Vocab::with_stderr(self, thread: &'static str, tag: &'static str, comp_prefix: &'static str) -> runecraft_contracts::log::Vocab
+pub const fn runecraft_contracts::log::check_words(areas: &[&str; 16]) -> core::result::Result<(), &'static str>
+pub const runecraft_contracts::log::AREAS: [runecraft_contracts::log::Area; 16] = _
+pub const runecraft_contracts::log::LEVELS: [runecraft_contracts::log::Level; 6] = _
+pub const runecraft_contracts::log::MAX_CORR_BYTES: usize = 64
+pub enum runecraft_contracts::log::Value
+pub field runecraft_contracts::log::Event::area: runecraft_contracts::log::Area
+pub field runecraft_contracts::log::Event::fields: &'static [&'static str]
+pub field runecraft_contracts::log::Event::level: runecraft_contracts::log::Level
+pub field runecraft_contracts::log::Event::name: &'static str
+pub field runecraft_contracts::log::Record::area: runecraft_contracts::log::AreaKey
+pub field runecraft_contracts::log::Record::corr: core::option::Option<&'a str>
+pub field runecraft_contracts::log::Record::fields: alloc::vec::Vec<(&'static str, runecraft_contracts::log::Value)>
+pub field runecraft_contracts::log::Record::level: runecraft_contracts::log::Level
+pub field runecraft_contracts::log::Record::msg: alloc::borrow::Cow<'static, str>
+pub field runecraft_contracts::log::RtEvent::a: [u64; 5]
+pub field runecraft_contracts::log::RtEvent::area: u8
+pub field runecraft_contracts::log::RtEvent::code: u16
+pub field runecraft_contracts::log::RtEvent::corr: u64
+pub field runecraft_contracts::log::RtEvent::level: u8
+pub field runecraft_contracts::log::RtEvent::mono: u64
+pub field runecraft_contracts::log::RtEvent::seq: u32
+pub field runecraft_contracts::log::Vocab::areas: [&'static str; 16]
+pub field runecraft_contracts::log::Vocab::comp_prefix: &'static str
+pub field runecraft_contracts::log::Vocab::env_levels: &'static str
+pub field runecraft_contracts::log::Vocab::env_salt: &'static str
+pub field runecraft_contracts::log::Vocab::events: &'static [runecraft_contracts::log::Event]
+pub field runecraft_contracts::log::Vocab::folder: core::option::Option<&'static str>
+pub field runecraft_contracts::log::Vocab::meta_area: runecraft_contracts::log::Area
+pub field runecraft_contracts::log::Vocab::tag: &'static str
+pub field runecraft_contracts::log::Vocab::thread: &'static str
+pub fn runecraft_contracts::digest::StateHasher::sha256_hex(&self, bytes: &[u8]) -> alloc::string::String
+pub fn runecraft_contracts::log::Area::from_u8(v: u8) -> core::option::Option<runecraft_contracts::log::Area>
+pub fn runecraft_contracts::log::AreaKey::enabled(self, level: runecraft_contracts::log::Level) -> bool
+pub fn runecraft_contracts::log::Level::from_name(s: &str) -> core::option::Option<runecraft_contracts::log::Level>
+pub fn runecraft_contracts::log::Level::from_u8(v: u8) -> core::option::Option<runecraft_contracts::log::Level>
+pub fn runecraft_contracts::log::Level::name(self) -> &'static str
+pub fn runecraft_contracts::log::LogSink::record(&self, r: &runecraft_contracts::log::Record<'_>)
+pub fn runecraft_contracts::log::Vocab::area(&self, word: &str) -> core::option::Option<runecraft_contracts::log::Area>
+pub fn runecraft_contracts::log::Vocab::area_name(&self, a: runecraft_contracts::log::Area) -> &'static str
+pub fn runecraft_contracts::log::corr_ok(corr: &str) -> bool
+pub mod runecraft_contracts::digest
+pub mod runecraft_contracts::log
+pub struct runecraft_contracts::digest::NoStateHash;
+pub struct runecraft_contracts::log::Area(_);
+pub struct runecraft_contracts::log::AreaKey {private fields}
+pub struct runecraft_contracts::log::Event
+pub struct runecraft_contracts::log::NullSink;
+pub struct runecraft_contracts::log::Record<'a>
+pub trait runecraft_contracts::digest::StateHasher: core::marker::Send + core::marker::Sync
+pub trait runecraft_contracts::log::LogSink: core::marker::Send + core::marker::Sync
+pub variant runecraft_contracts::log::Level::Debug = 4
+pub variant runecraft_contracts::log::Level::Error = 1
+pub variant runecraft_contracts::log::Level::Info = 3
+pub variant runecraft_contracts::log::Level::Off = 0
+pub variant runecraft_contracts::log::Level::Trace = 5
+pub variant runecraft_contracts::log::Level::Warn = 2
+pub variant runecraft_contracts::log::Value::Bool(bool)
+pub variant runecraft_contracts::log::Value::F64(f64)
+pub variant runecraft_contracts::log::Value::Hashed(alloc::string::String)
+pub variant runecraft_contracts::log::Value::I64(i64)
+pub variant runecraft_contracts::log::Value::Null
+pub variant runecraft_contracts::log::Value::Str(alloc::string::String)
+pub variant runecraft_contracts::log::Value::U64(u64)

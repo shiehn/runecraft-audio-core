@@ -5,12 +5,12 @@
 **The realtime floor: shared contracts, realtime safety, process isolation and logging.**
 
 Runecraft is the component that holds the shared contracts and the realtime and cross-process primitives every
-other component builds on, and is part of **Signals & Sorcery**, an ecosystem of Rust audio components for building
-high-performance audio applications and DAWs.
+other component builds on, and is part of **Signals & Sorcery**, an ecosystem of Rust audio building blocks for
+building high-performance audio applications and DAWs ([signalsandsorcery.com](https://signalsandsorcery.com),
+[Runecraft's page](https://signalsandsorcery.com/components/runecraft-audio-core/)).
 
-**Status: In preparation: the code is being made ready for its first public release.** The parts described below
-exist and are tested, but they live in another repository today, under working crate names. Published names and
-some signatures may change before the first release.
+The four parts described below are in this repository, as four crates. They are not yet published to crates.io, and
+some names and signatures may still change before their first release.
 
 **Documentation:** [signalsandsorcery.com/components/runecraft-audio-core](https://signalsandsorcery.com/components/runecraft-audio-core/) · [all twelve components](https://signalsandsorcery.com/components/) · [for agents](https://signalsandsorcery.com/#for-agents) · [llms.txt](https://signalsandsorcery.com/llms.txt)
 
@@ -79,50 +79,116 @@ The pieces a supervisor needs to run untrusted code in a child process:
 A diagnostic log built on the contracts above. Non-realtime code formats a record only after the level check and
 sends it to a bounded queue; a full queue drops and counts, and the caller never blocks. Realtime threads push fixed
 records into their own rings. One drainer thread formats everything as JSON Lines and writes rotating files with
-size, count and age caps. This part works today and is being moved in next to the others.
+size, count and age caps.
+
+## The crates
+
+| Crate | What it holds |
+|---|---|
+| [`runecraft-contracts`](crates/runecraft-contracts/README.md) | part 1: the log's levels, areas, records, realtime event layout and sink trait; the state digest trait. No dependencies, no unsafe code |
+| [`runecraft-rt`](crates/runecraft-rt/README.md) | part 2: the allocation guard, the wired arena, the handoffs, the one-word lock, the floating-point scopes, the host clock, the thread and memory calls, the stderr writer |
+| [`runecraft-ipc`](crates/runecraft-ipc/README.md) | part 3: shared memory, the doorbell and waits, child processes and groups, the control channel, peer credentials, the instance id, folder-descriptor file calls, SHA-256 |
+| [`runecraft-log`](crates/runecraft-log/README.md) | part 4: the realtime-safe diagnostic log, built on the other three |
+
+Each crate's README has its own quick start; every Rust block in them is one of the crate's examples, which
+`cargo test` builds and runs.
 
 ## How it is used
 
 Most users meet Runecraft indirectly, through a component above it. You use it directly when you write your own
-realtime code and want the same guarantees.
+realtime code and want the same guarantees. The crates are not on crates.io yet: add them as git dependencies on this
+repository.
+
+A realtime handover with `runecraft-rt`: an audio-style thread hands each block's peak to a control thread through a
+wait-free ring, never blocking and never allocating on its side.
 
 ```rust
-// Illustrative sketch: the planned shape of the public API, not final.
-use runecraft::alloc_guard::{GuardedAlloc, RealtimeScope};
-use runecraft::fpu::FzScope;
-use runecraft::handoff::ring;
+//! A realtime handover: an audio-style thread hands each block's peak to a control thread through the wait-free
+//! single-producer, single-consumer ring (`handoff::ring`), never blocking and never allocating on its side; a full
+//! ring drops the reading rather than wait. Run it with `cargo run -p runecraft-rt --example meter_ring`.
+use runecraft_rt::handoff::ring;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-// Opt in to the allocation guard (it only checks in debug and test builds).
-#[global_allocator]
-static ALLOC: GuardedAlloc = GuardedAlloc;
+/// One block's reading, a plain `Copy` value (nothing to free on either side).
+#[derive(Clone, Copy, Debug)]
+struct Peak {
+    block: u64,
+    peak: f32,
+}
 
-// A ring from the control thread to the audio thread.
-let (mut to_audio, mut from_control) = ring::<ParamChange>(4096);
+const BLOCKS: u64 = 2_000;
 
-// Control thread: push changes; a full ring is the caller's decision, never a wait.
-to_audio.push(ParamChange { id, value })?;
+fn main() {
+    // The ring is made on the control side, before the realtime thread starts: its one allocation.
+    let (mut tx, mut rx) = ring::<Peak>(256);
+    let done = Arc::new(AtomicBool::new(false));
+    let producer_done = done.clone();
+    let audio = std::thread::spawn(move || {
+        let mut buf = [0.0f32; 64];
+        let mut dropped = 0u64;
+        for block in 0..BLOCKS {
+            // "Render" a block: a ramp whose height follows the block number.
+            let h = (block % 100) as f32 / 100.0;
+            for (i, s) in buf.iter_mut().enumerate() {
+                *s = h * i as f32 / 63.0;
+            }
+            let peak = buf.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+            // Wait-free: a full ring gives the value back instead of blocking.
+            if tx.push(Peak { block, peak }).is_err() {
+                dropped += 1;
+            }
+            if block % 64 == 0 {
+                std::thread::yield_now();
+            }
+        }
+        producer_done.store(true, Ordering::Release);
+        dropped
+    });
+    let (mut got, mut last, mut max) = (0u64, None::<u64>, 0.0f32);
+    loop {
+        let finished = done.load(Ordering::Acquire);
+        while let Some(p) = rx.pop() {
+            // Readings arrive in order; a dropped one leaves a gap, never a reorder.
+            assert!(
+                last.is_none_or(|l| p.block > l),
+                "out of order at {}",
+                p.block
+            );
+            last = Some(p.block);
+            max = max.max(p.peak);
+            got += 1;
+        }
+        // `finished` was read before this drain, so every reading pushed before it was set has been taken.
+        if finished {
+            break;
+        }
+        std::thread::yield_now();
+    }
+    let dropped = audio.join().expect("the audio thread");
+    assert_eq!(
+        got + dropped,
+        BLOCKS,
+        "every block is either received or counted as dropped"
+    );
+    println!("{got} readings received, {dropped} dropped by a full ring, the loudest {max:.2}");
+}
 
-// Audio callback:
-fn callback(&mut self, out: &mut [f32]) {
-    let _rt = RealtimeScope::enter();   // any allocation in here now stops the process in tests
-    let _fz = FzScope::enter();         // denormals flush to zero, restored on return
-    from_control.drain(|change| self.apply(change));
-    self.render(out);
+#[test]
+fn the_example_runs() {
+    main();
 }
 ```
 
-A supervisor of a helper process uses the isolation part:
-
-```rust
-// Illustrative sketch.
-use runecraft::ipc::{channel_pair, Mapping, spawn};
-
-let (region, fd) = Mapping::create(region_len)?;        // unlinked shared memory
-let (parent, child_end) = channel_pair()?;               // the control channel
-let child = spawn(&program, &args, child_end)?;          // the child gets its end, nothing else
-let (mut tx, mut rx) = parent.bind(child.pid())?;        // owned halves for two threads
-tx.send(&hello_frame, &[&fd.into()])?;                   // hand the region to the child
+```sh
+cargo run -p runecraft-rt --example meter_ring
 ```
+
+To check that a callback never allocates, a binary opts in to the guard once
+(`#[global_allocator] static A: runecraft_rt::alloc_guard::GuardedAlloc = runecraft_rt::alloc_guard::GuardedAlloc;`)
+and marks each realtime section with `RealtimeScope::enter()`; `fpu::FzScope::enter()` flushes denormals to zero for
+the same section. A supervisor of a helper process uses `runecraft-ipc`: an unlinked `Mapping`, a `Doorbell`, a
+`channel_pair` bound into owned halves, and `spawn_child`; its README shows a region from both sides.
 
 ## Design principles
 
@@ -151,6 +217,8 @@ tx.send(&hello_frame, &[&fd.into()])?;                   // hand the region to t
 macOS on Apple silicon is where the code is exercised day to day. The contracts are pure Rust, so they are a natural
 first candidate for a WebAssembly build. The realtime and process parts don't apply in a browser; mapping them onto
 Web Audio's worklet model is a later exploration.
+
+macOS (Apple silicon) today; Windows and Linux are in progress.
 
 ## How it fits
 
@@ -208,6 +276,19 @@ Signal flow          Leyline
 Sound and devices    Cantrips, Scriptorium, Aethergate, Summoner
 The floor            Runecraft, Orrery
 ```
+
+## Related repositories
+
+The three code repositories of Signals & Sorcery today, each with its own crates:
+
+- [Runecraft](https://signalsandsorcery.com/components/runecraft-audio-core/) (`runecraft-audio-core`): shared
+  contracts, realtime safety, process isolation and realtime-safe logging.
+- [Orrery](https://signalsandsorcery.com/components/orrery-musical-time/) (`orrery-musical-time`): musical time.
+- [Summoner](https://signalsandsorcery.com/components/summoner-plugin-host/) (`summoner-plugin-host`): out-of-process
+  VST3 and Audio Unit plugin hosting.
+
+Every component, with its repository, is in the table above and on the
+[components index](https://signalsandsorcery.com/components/).
 
 ## Licence
 

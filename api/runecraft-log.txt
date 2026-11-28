@@ -1,0 +1,287 @@
+# The public API of runecraft-log (tools/public-api.py; rustdoc JSON format_version 61, target aarch64-apple-darwin).
+# Regenerate: tools/public-api.py gen runecraft-log; check: tools/public-api.py check.
+#[non_exhaustive] pub enum runecraft_log::Value
+#[non_exhaustive] pub struct runecraft_log::Caps
+#[non_exhaustive] pub struct runecraft_log::ChildLogSetCounts
+#[non_exhaustive] pub struct runecraft_log::Config
+#[non_exhaustive] pub struct runecraft_log::DiskRule
+#[non_exhaustive] pub struct runecraft_log::Info
+#[non_exhaustive] pub struct runecraft_log::Installed
+#[non_exhaustive] pub struct runecraft_log::LevelState
+impl !core::marker::Sync for runecraft_log::rt::RtLog
+impl !core::marker::Sync for runecraft_log::rt::RtReader
+impl core::clone::Clone for runecraft_log::Error
+impl core::clone::Clone for runecraft_log::Record
+impl core::clone::Clone for runecraft_log::Sink
+impl core::clone::Clone for runecraft_log::Value
+impl core::clone::Clone for runecraft_log::drainer::ChildLogSet
+impl core::clone::Clone for runecraft_log::drainer::ChildLogSetCounts
+impl core::clone::Clone for runecraft_log::drainer::Info
+impl core::clone::Clone for runecraft_log::drainer::Installed
+impl core::clone::Clone for runecraft_log::drainer::LevelState
+impl core::clone::Clone for runecraft_log::writer::Caps
+impl core::clone::Clone for runecraft_log::writer::DiskRule
+impl core::clone::TrivialClone for runecraft_log::Sink
+impl core::clone::TrivialClone for runecraft_log::drainer::ChildLogSet
+impl core::clone::TrivialClone for runecraft_log::drainer::ChildLogSetCounts
+impl core::clone::TrivialClone for runecraft_log::drainer::LevelState
+impl core::clone::TrivialClone for runecraft_log::writer::Caps
+impl core::clone::TrivialClone for runecraft_log::writer::DiskRule
+impl core::cmp::Eq for runecraft_log::Error
+impl core::cmp::Eq for runecraft_log::drainer::ChildLogSet
+impl core::cmp::Eq for runecraft_log::drainer::ChildLogSetCounts
+impl core::cmp::Eq for runecraft_log::drainer::LevelState
+impl core::cmp::Eq for runecraft_log::writer::Caps
+impl core::cmp::Eq for runecraft_log::writer::DiskRule
+impl core::cmp::PartialEq for runecraft_log::Error
+impl core::cmp::PartialEq for runecraft_log::Value
+impl core::cmp::PartialEq for runecraft_log::drainer::ChildLogSet
+impl core::cmp::PartialEq for runecraft_log::drainer::ChildLogSetCounts
+impl core::cmp::PartialEq for runecraft_log::drainer::Info
+impl core::cmp::PartialEq for runecraft_log::drainer::LevelState
+impl core::cmp::PartialEq for runecraft_log::writer::Caps
+impl core::cmp::PartialEq for runecraft_log::writer::DiskRule
+impl core::convert::From<&alloc::string::String> for runecraft_log::Value
+impl core::convert::From<&str> for runecraft_log::Value
+impl core::convert::From<alloc::string::String> for runecraft_log::Value
+impl core::convert::From<bool> for runecraft_log::Value
+impl core::convert::From<f32> for runecraft_log::Value
+impl core::convert::From<f64> for runecraft_log::Value
+impl core::convert::From<i16> for runecraft_log::Value
+impl core::convert::From<i32> for runecraft_log::Value
+impl core::convert::From<i64> for runecraft_log::Value
+impl core::convert::From<i8> for runecraft_log::Value
+impl core::convert::From<isize> for runecraft_log::Value
+impl core::convert::From<runecraft_log::Error> for alloc::string::String
+impl core::convert::From<u16> for runecraft_log::Value
+impl core::convert::From<u32> for runecraft_log::Value
+impl core::convert::From<u64> for runecraft_log::Value
+impl core::convert::From<u8> for runecraft_log::Value
+impl core::convert::From<usize> for runecraft_log::Value
+impl core::default::Default for runecraft_log::Sink
+impl core::default::Default for runecraft_log::drainer::ChildLogSetCounts
+impl core::default::Default for runecraft_log::drainer::Installed
+impl core::default::Default for runecraft_log::writer::Caps
+impl core::default::Default for runecraft_log::writer::DiskRule
+impl core::error::Error for runecraft_log::Error
+impl core::fmt::Debug for runecraft_log::Error
+impl core::fmt::Debug for runecraft_log::Record
+impl core::fmt::Debug for runecraft_log::Sink
+impl core::fmt::Debug for runecraft_log::Value
+impl core::fmt::Debug for runecraft_log::drainer::ChildLogSet
+impl core::fmt::Debug for runecraft_log::drainer::ChildLogSetCounts
+impl core::fmt::Debug for runecraft_log::drainer::Info
+impl core::fmt::Debug for runecraft_log::drainer::Installed
+impl core::fmt::Debug for runecraft_log::drainer::LevelState
+impl core::fmt::Debug for runecraft_log::writer::Caps
+impl core::fmt::Debug for runecraft_log::writer::DiskRule
+impl core::fmt::Display for runecraft_log::Error
+impl core::marker::Copy for runecraft_log::Sink
+impl core::marker::Copy for runecraft_log::drainer::ChildLogSet
+impl core::marker::Copy for runecraft_log::drainer::ChildLogSetCounts
+impl core::marker::Copy for runecraft_log::drainer::LevelState
+impl core::marker::Copy for runecraft_log::writer::Caps
+impl core::marker::Copy for runecraft_log::writer::DiskRule
+impl core::marker::Send for runecraft_log::CorrScope
+impl core::marker::Send for runecraft_log::Error
+impl core::marker::Send for runecraft_log::Record
+impl core::marker::Send for runecraft_log::Sink
+impl core::marker::Send for runecraft_log::Value
+impl core::marker::Send for runecraft_log::drainer::ChildLogSet
+impl core::marker::Send for runecraft_log::drainer::ChildLogSetCounts
+impl core::marker::Send for runecraft_log::drainer::Config
+impl core::marker::Send for runecraft_log::drainer::Info
+impl core::marker::Send for runecraft_log::drainer::Installed
+impl core::marker::Send for runecraft_log::drainer::LevelState
+impl core::marker::Send for runecraft_log::rt::RtLog
+impl core::marker::Send for runecraft_log::rt::RtReader
+impl core::marker::Send for runecraft_log::writer::Caps
+impl core::marker::Send for runecraft_log::writer::DiskRule
+impl core::marker::Sync for runecraft_log::CorrScope
+impl core::marker::Sync for runecraft_log::Error
+impl core::marker::Sync for runecraft_log::Record
+impl core::marker::Sync for runecraft_log::Sink
+impl core::marker::Sync for runecraft_log::Value
+impl core::marker::Sync for runecraft_log::drainer::ChildLogSet
+impl core::marker::Sync for runecraft_log::drainer::ChildLogSetCounts
+impl core::marker::Sync for runecraft_log::drainer::Config
+impl core::marker::Sync for runecraft_log::drainer::Info
+impl core::marker::Sync for runecraft_log::drainer::Installed
+impl core::marker::Sync for runecraft_log::drainer::LevelState
+impl core::marker::Sync for runecraft_log::writer::Caps
+impl core::marker::Sync for runecraft_log::writer::DiskRule
+impl core::ops::drop::Drop for runecraft_log::CorrScope
+impl runecraft_contracts::log::LogSink for runecraft_log::Sink
+impl<T: core::convert::Into<runecraft_log::Value>> core::convert::From<core::option::Option<T>> for runecraft_log::Value
+pub const fn runecraft_log::uniform(level: runecraft_contracts::log::Level) -> u64
+pub const runecraft_log::CHILD_LOG_DIR_FLAG: &str = "--log-dir"
+pub const runecraft_log::DEFAULT_LEVELS: u64 = _
+pub const runecraft_log::MAX_SPEC_BYTES: usize = 1024
+pub const runecraft_log::PRE_OPEN_BYTES: usize = _
+pub const runecraft_log::QUEUE: usize = 4096
+pub const runecraft_log::RT_RING: usize = 4096
+pub enum runecraft_log::ChildLogSet
+pub field runecraft_log::Caps::age: core::time::Duration
+pub field runecraft_log::Caps::bytes: u64
+pub field runecraft_log::Caps::files: usize
+pub field runecraft_log::ChildLogSetCounts::applied: u64
+pub field runecraft_log::ChildLogSetCounts::mismatch: u64
+pub field runecraft_log::ChildLogSetCounts::refused: u64
+pub field runecraft_log::ChildLogSetCounts::sent: u64
+pub field runecraft_log::Config::caps: runecraft_log::writer::Caps
+pub field runecraft_log::Config::comp: &'static str
+pub field runecraft_log::Config::dir: core::option::Option<(std::os::fd::owned::OwnedFd, std::path::PathBuf)>
+pub field runecraft_log::Config::disk: runecraft_log::writer::DiskRule
+pub field runecraft_log::Config::disk_every: core::time::Duration
+pub field runecraft_log::Config::echo_stderr: bool
+pub field runecraft_log::Config::flush_every: core::time::Duration
+pub field runecraft_log::Config::free_bytes: fn(std::os::fd::owned::BorrowedFd<'_>) -> core::option::Option<u64>
+pub field runecraft_log::Config::levels: u64
+pub field runecraft_log::Config::on_file: core::option::Option<fn(&str)>
+pub field runecraft_log::Config::on_flushed: core::option::Option<fn(u64)>
+pub field runecraft_log::Config::rotate_bytes: u64
+pub field runecraft_log::Config::salt: core::option::Option<alloc::string::String>
+pub field runecraft_log::Config::vocab: &'static runecraft_contracts::log::Vocab
+pub field runecraft_log::DiskRule::resume_above: u64
+pub field runecraft_log::DiskRule::stop_below: u64
+pub field runecraft_log::Info::dir: core::option::Option<std::path::PathBuf>
+pub field runecraft_log::Info::drops: u64
+pub field runecraft_log::Info::expires_in_ms: core::option::Option<u64>
+pub field runecraft_log::Info::file: core::option::Option<std::path::PathBuf>
+pub field runecraft_log::Info::launch_levels: u64
+pub field runecraft_log::Info::levels: u64
+pub field runecraft_log::Info::salt_source: &'static str
+pub field runecraft_log::Info::stopped: bool
+pub field runecraft_log::Installed::file: core::option::Option<std::path::PathBuf>
+pub field runecraft_log::Installed::previous: core::option::Option<alloc::string::String>
+pub field runecraft_log::Installed::previous_clean: core::option::Option<bool>
+pub field runecraft_log::Installed::previous_running: bool
+pub field runecraft_log::LevelState::expires_in_ms: core::option::Option<u64>
+pub field runecraft_log::LevelState::generation: u64
+pub field runecraft_log::LevelState::launch: u64
+pub field runecraft_log::LevelState::levels: u64
+pub field runecraft_log::Record::area: runecraft_contracts::log::Area
+pub field runecraft_log::Record::corr: core::option::Option<alloc::string::String>
+pub field runecraft_log::Record::fields: alloc::vec::Vec<(&'static str, runecraft_log::Value)>
+pub field runecraft_log::Record::level: runecraft_contracts::log::Level
+pub field runecraft_log::Record::mono_ticks: u64
+pub field runecraft_log::Record::msg: alloc::borrow::Cow<'static, str>
+pub field runecraft_log::Record::thread: core::option::Option<alloc::string::String>
+pub field runecraft_log::Record::ts_ns: u64
+pub field runecraft_log::RtReader::thread: &'static str
+pub fn runecraft_log::Caps::new(files: usize, bytes: u64, age: core::time::Duration) -> runecraft_log::writer::Caps
+pub fn runecraft_log::ChildLogSetCounts::new(sent: u64, applied: u64, refused: u64, mismatch: u64) -> runecraft_log::drainer::ChildLogSetCounts
+pub fn runecraft_log::Config::new(comp: &'static str, vocab: &'static runecraft_contracts::log::Vocab) -> runecraft_log::drainer::Config
+pub fn runecraft_log::CorrScope::enter(corr: core::option::Option<&str>) -> runecraft_log::CorrScope
+pub fn runecraft_log::DiskRule::new(stop_below: u64, resume_above: u64) -> runecraft_log::writer::DiskRule
+pub fn runecraft_log::Error::as_str(&self) -> &str
+pub fn runecraft_log::Installed::new(file: core::option::Option<std::path::PathBuf>, previous: core::option::Option<alloc::string::String>, previous_clean: core::option::Option<bool>, previous_running: bool) -> runecraft_log::drainer::Installed
+pub fn runecraft_log::LevelState::new(generation: u64, levels: u64, launch: u64, expires_in_ms: core::option::Option<u64>) -> runecraft_log::drainer::LevelState
+pub fn runecraft_log::RtLog::drops(&self) -> u64
+pub fn runecraft_log::RtLog::event(&mut self, code: u16, corr: u64, a: [u64; 5])
+pub fn runecraft_log::RtLog::new(thread: &'static str) -> core::option::Option<runecraft_log::rt::RtLog>
+pub fn runecraft_log::RtReader::drain(&mut self, f: impl core::ops::function::FnMut(&runecraft_contracts::log::RtEvent)) -> usize
+pub fn runecraft_log::RtReader::new_drops(&mut self) -> u64
+pub fn runecraft_log::RtReader::producer_gone(&self) -> bool
+pub fn runecraft_log::Value::hashed(s: &str) -> runecraft_log::Value
+pub fn runecraft_log::adopt_areas(spec: &str, defaults: &'static runecraft_contracts::log::Vocab, pinned: &[u8]) -> core::result::Result<&'static runecraft_contracts::log::Vocab, runecraft_log::Error>
+pub fn runecraft_log::area_key(area: runecraft_contracts::log::Area) -> runecraft_contracts::log::AreaKey
+pub fn runecraft_log::child_args() -> alloc::vec::Vec<std::ffi::os_str::OsString>
+pub fn runecraft_log::child_env() -> alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>
+pub fn runecraft_log::child_log_set() -> runecraft_log::drainer::ChildLogSetCounts
+pub fn runecraft_log::clamp(word: u64, max: runecraft_contracts::log::Level) -> u64
+pub fn runecraft_log::corr_hash(corr: &str) -> u64
+pub fn runecraft_log::current_corr() -> core::option::Option<alloc::string::String>
+pub fn runecraft_log::describe(v: &runecraft_contracts::log::Vocab, word: u64) -> alloc::string::String
+pub fn runecraft_log::emit(area: runecraft_contracts::log::Area, level: runecraft_contracts::log::Level, msg: impl core::convert::Into<alloc::borrow::Cow<'static, str>>, fields: alloc::vec::Vec<(&'static str, runecraft_log::Value)>)
+pub fn runecraft_log::enabled(area: runecraft_contracts::log::Area, level: runecraft_contracts::log::Level) -> bool
+pub fn runecraft_log::flush_bounded(timeout: core::time::Duration)
+pub fn runecraft_log::flushed_seq() -> u64
+pub fn runecraft_log::format_ts(ts_ns: u64) -> alloc::string::String
+pub fn runecraft_log::hash_keyed(salt: &[u8; 16], s: &str) -> alloc::string::String
+pub fn runecraft_log::hash_name(s: &str) -> alloc::string::String
+pub fn runecraft_log::hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32]
+pub fn runecraft_log::info() -> runecraft_log::drainer::Info
+pub fn runecraft_log::install(cfg: runecraft_log::drainer::Config) -> core::result::Result<runecraft_log::drainer::Installed, runecraft_log::Error>
+pub fn runecraft_log::install_deferred(cfg: runecraft_log::drainer::Config) -> core::result::Result<(), runecraft_log::Error>
+pub fn runecraft_log::installed() -> bool
+pub fn runecraft_log::lab_dir(v: &runecraft_contracts::log::Vocab, home: &std::path::Path, comp: &str) -> core::result::Result<(std::os::fd::owned::OwnedFd, std::path::PathBuf), runecraft_log::Error>
+pub fn runecraft_log::level_of(word: u64, area: runecraft_contracts::log::Area) -> runecraft_contracts::log::Level
+pub fn runecraft_log::level_state() -> runecraft_log::drainer::LevelState
+pub fn runecraft_log::levels() -> u64
+pub fn runecraft_log::note_child_log_set(o: runecraft_log::drainer::ChildLogSet)
+pub fn runecraft_log::open_file() -> core::result::Result<runecraft_log::drainer::Installed, runecraft_log::Error>
+pub fn runecraft_log::parse_levels(v: &runecraft_contracts::log::Vocab, spec: &str, base: u64) -> core::result::Result<u64, runecraft_log::Error>
+pub fn runecraft_log::parse_salt(s: &str) -> core::option::Option<[u8; 16]>
+pub fn runecraft_log::record_count_for_tests() -> u64
+pub fn runecraft_log::rt_pair(events: &'static [runecraft_contracts::log::Event], thread: &'static str, capacity: usize) -> (runecraft_log::rt::RtLog, runecraft_log::rt::RtReader)
+pub fn runecraft_log::salt_hex() -> alloc::string::String
+pub fn runecraft_log::set_child_log_dir(dir: std::path::PathBuf) -> bool
+pub fn runecraft_log::set_levels(word: u64, expires: core::option::Option<core::time::Duration>)
+pub fn runecraft_log::set_vocab(v: &'static runecraft_contracts::log::Vocab) -> core::result::Result<(), runecraft_log::Error>
+pub fn runecraft_log::shutdown()
+pub fn runecraft_log::utc_stamp(ts_ns: u64) -> alloc::string::String
+pub fn runecraft_log::vocab() -> core::option::Option<&'static runecraft_contracts::log::Vocab>
+pub fn runecraft_log::with_child_env(env: alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>) -> alloc::vec::Vec<(std::ffi::os_str::OsString, std::ffi::os_str::OsString)>
+pub fn runecraft_log::with_level(word: u64, area: runecraft_contracts::log::Area, level: runecraft_contracts::log::Level) -> u64
+pub macro runecraft_log::log!
+pub struct runecraft_log::CorrScope {private fields}
+pub struct runecraft_log::Error(_);
+pub struct runecraft_log::Record
+pub struct runecraft_log::RtLog {private fields}
+pub struct runecraft_log::RtReader {private fields}
+pub struct runecraft_log::Sink;
+pub use runecraft_log::AREAS = runecraft_contracts::log::AREAS
+pub use runecraft_log::Area = runecraft_contracts::log::Area
+pub use runecraft_log::CHILD_LOG_DIR_FLAG = drainer::CHILD_LOG_DIR_FLAG
+pub use runecraft_log::Caps = writer::Caps
+pub use runecraft_log::ChildLogSet = drainer::ChildLogSet
+pub use runecraft_log::ChildLogSetCounts = drainer::ChildLogSetCounts
+pub use runecraft_log::Config = drainer::Config
+pub use runecraft_log::DiskRule = writer::DiskRule
+pub use runecraft_log::Event = runecraft_contracts::log::Event
+pub use runecraft_log::Info = drainer::Info
+pub use runecraft_log::Installed = drainer::Installed
+pub use runecraft_log::LEVELS = runecraft_contracts::log::LEVELS
+pub use runecraft_log::Level = runecraft_contracts::log::Level
+pub use runecraft_log::LevelState = drainer::LevelState
+pub use runecraft_log::MAX_CORR_BYTES = runecraft_contracts::log::MAX_CORR_BYTES
+pub use runecraft_log::PRE_OPEN_BYTES = drainer::PRE_OPEN_BYTES
+pub use runecraft_log::RtLog = rt::RtLog
+pub use runecraft_log::RtReader = rt::RtReader
+pub use runecraft_log::RtRecord = rt::RtRecord
+pub use runecraft_log::Vocab = runecraft_contracts::log::Vocab
+pub use runecraft_log::child_args = drainer::child_args
+pub use runecraft_log::child_env = drainer::child_env
+pub use runecraft_log::child_log_set = drainer::child_log_set
+pub use runecraft_log::clamp = drainer::clamp
+pub use runecraft_log::corr_ok = runecraft_contracts::log::corr_ok
+pub use runecraft_log::flush_bounded = drainer::flush_bounded
+pub use runecraft_log::flushed_seq = drainer::flushed_seq
+pub use runecraft_log::format_ts = json::format_ts
+pub use runecraft_log::info = drainer::info
+pub use runecraft_log::install = drainer::install
+pub use runecraft_log::install_deferred = drainer::install_deferred
+pub use runecraft_log::installed = drainer::installed
+pub use runecraft_log::lab_dir = writer::lab_dir
+pub use runecraft_log::level_state = drainer::level_state
+pub use runecraft_log::note_child_log_set = drainer::note_child_log_set
+pub use runecraft_log::open_file = drainer::open_file
+pub use runecraft_log::parse_salt = writer::parse_salt
+pub use runecraft_log::record_count_for_tests = drainer::record_count_for_tests
+pub use runecraft_log::rt_pair = rt::rt_pair
+pub use runecraft_log::set_child_log_dir = drainer::set_child_log_dir
+pub use runecraft_log::set_levels = drainer::set_levels
+pub use runecraft_log::shutdown = drainer::shutdown
+pub use runecraft_log::utc_stamp = json::utc_stamp
+pub use runecraft_log::with_child_env = drainer::with_child_env
+pub variant runecraft_log::ChildLogSet::Applied = 1
+pub variant runecraft_log::ChildLogSet::Mismatch = 3
+pub variant runecraft_log::ChildLogSet::Refused = 2
+pub variant runecraft_log::ChildLogSet::Sent = 0
+pub variant runecraft_log::Value::Bool(bool)
+pub variant runecraft_log::Value::F64(f64)
+pub variant runecraft_log::Value::I64(i64)
+pub variant runecraft_log::Value::Null
+pub variant runecraft_log::Value::Str(alloc::string::String)
+pub variant runecraft_log::Value::U64(u64)
