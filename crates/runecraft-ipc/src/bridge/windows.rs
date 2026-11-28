@@ -11,3 +11,9 @@
 //!   waiter registers its bit, re-checks the word with RMW reads around a wait on its own event for the time left to
 //!   its deadline, and clears its bit. `Doorbell::transferables` / `from_transferables` / `endpoint` carry the
 //!   events.
+//! - The hub set's OS half (`os_bell::HubSetOs`): one section of `[u32 magic 0x4255_4852 "RHUB", u16 version 1,
+//!   u16 groups]` then one u64 mask per group (8 + 8 x groups bytes, page-rounded; the creator writes the header, the
+//!   peer proves the length with `VirtualQuery` and checks magic, version and groups, each an `InvalidData` naming
+//!   which); `HubSet::doorbell(g)` binds group g's FanOut doorbell to its mask, `Doorbell::receive_endpoint` takes
+//!   the slot's event from the front of the objects, and `FanOutEndpoint::from_transferables` refuses with
+//!   `InvalidInput` ("needs its group's hub: Doorbell::receive_endpoint").

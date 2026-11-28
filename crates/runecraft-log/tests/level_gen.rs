@@ -1,4 +1,4 @@
-//! L2: `set_levels` bumps the level generation (what each bridge supervisor compares with the
+//! `set_levels` bumps the level generation (what each bridge supervisor compares with the
 //! last one it forwarded) and an expiry does not; `level_state` reads the word, the launch word and the time left
 //! together. One test: the log is process-wide.
 
@@ -37,7 +37,7 @@ fn set_levels_moves_the_generation_and_an_expiry_does_not() {
         "an expiry is not a set_levels"
     );
     assert_eq!((s2.levels, s2.expires_in_ms), (s0.launch, None));
-    // A set_levels to the word in effect still moves it (a `system.setLog` is always forwarded).
+    // A set_levels to the word in effect still moves it (a host's set-levels command is always forwarded).
     runecraft_log::set_levels(s0.launch, None);
     assert_eq!(runecraft_log::level_state().generation, s2.generation + 1);
     assert_eq!(

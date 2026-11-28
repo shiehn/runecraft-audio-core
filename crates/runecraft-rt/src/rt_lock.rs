@@ -5,11 +5,11 @@
 //! - The realtime side only [`WiredLock::try_lock`]s: one compare-exchange, no allocation, no syscall, never a wait.
 //!   The guard's drop is one release store.
 //! - A non-realtime caller may [`WiredLock::lock`]: spin briefly, then `yield_now` between tries (a debug assertion
-//!   keeps it off realtime threads). It is fair to nobody; it serves short holds (the D22 handover's take), not
+//!   keeps it off realtime threads). It is fair to nobody; it serves short holds (the plugin handover's take), not
 //!   contention.
 //! - **A miss synchronises with the holder.** A successful acquisition is
 //!   AcqRel and a failed one Acquire, so a thread whose `try_lock` misses happens-after the acquisition of the holder
-//!   it observed: it sees every write the holder made before it locked (D22's forced take, which the chain thread's
+//!   it observed: it sees every write the holder made before it locked (the handover's forced take, which the chain thread's
 //!   re-read must see). On arm64 that is one `casal` for `casa` (about 2 ns); on x86 `lock cmpxchg` either way.
 //! - Poisoning: none. A panic while holding a guard releases the word in the guard's drop; the value is whatever the
 //!   holder left (as the handover's `try_lock` already treated a poisoned `Mutex`: the processor is still the slot's).

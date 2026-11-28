@@ -1,20 +1,20 @@
-//! D3 / D4: the drainer, one named thread (the vocabulary's `thread`), no async runtime. It owns the [`Writer`] and every
+//! The drainer: one named thread (the vocabulary's `thread`), no async runtime. It owns the [`Writer`] and every
 //! realtime ring's reader; nothing else touches them.
 //!
-//! - **Deferred open** (B1): [`install_deferred`] starts the thread and settles the salt, but the
+//! - **Deferred open:** [`install_deferred`] starts the thread and settles the salt, but the
 //!   session's file, the `current` / `previous` links and the cap sweep wait for [`open_file`], which the host application calls
 //!   only once it serves (its `core.lock` held, its port bound). A refused start leaves the folder's links, its
 //!   files and the caps untouched. Records before the open are kept in memory (at most [`PRE_OPEN_BYTES`]) and written
 //!   after `session.start`; warnings and errors reach stderr at once either way.
 //! - It wakes on `recv_timeout(50 ms)` (or a queued record). Realtime threads are pulled from and never signal.
-//! - It writes a warning or an error at once (N1: no drain pass between), flushes every `flush_every` (250 ms)
+//! - It writes a warning or an error at once (no drain pass between), flushes every `flush_every` (250 ms)
 //!   otherwise, on [`flush_bounded`], and at [`shutdown`] (after `session.end`).
-//! - Every `disk_every` (5 s) it reads the free space of the **held** folder (`fstatfs`, S1); below the rule's floor
+//! - Every `disk_every` (5 s) it reads the free space of the **held** folder (`fstatfs`); below the rule's floor
 //!   it writes one `log.stopped {reason: "diskLow"}` and stops writing, and resumes (`log.resumed`) above its ceiling.
 //! - Drops (a full queue, a full realtime ring, the file's hard ceiling or a failed write) are counted where they
-//!   happen and written as `log.dropped`, coalesced to one per source a minute (R1).
-//! - A `system.setLog` expiry returns the levels to their launch values (`log.levels {reason: "expired"}`), under the
-//!   one lock `set_levels` takes too (N4).
+//!   happen and written as `log.dropped`, coalesced to one per source a minute.
+//! - An expiry of [`set_levels`]'s levels returns the levels to their launch values
+//!   (`log.levels {reason: "expired"}`), under the one lock `set_levels` takes too.
 
 use crate::rt::{RtReader, RtRecord};
 use crate::writer::{Caps, DiskRule, Writer};
@@ -28,7 +28,7 @@ use std::sync::{Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// R1: `log.dropped` per source at most this often (the first at once; the rest summed until then).
+/// `log.dropped` per source at most this often (the first at once; the rest summed until then).
 pub const DROP_REPORT_EVERY: Duration = Duration::from_secs(60);
 
 fn note_drop(pending: &mut Vec<(&'static str, u64)>, thread: &'static str, n: u64) {
@@ -38,15 +38,15 @@ fn note_drop(pending: &mut Vec<(&'static str, u64)>, thread: &'static str, n: u6
     }
 }
 
-/// The most bytes of records kept before the file is open (B1); later ones are counted as dropped.
+/// The most bytes of records kept before the file is open; later ones are counted as dropped.
 pub const PRE_OPEN_BYTES: usize = 1 << 20;
 
 /// The drainer's configuration.
 #[non_exhaustive]
 pub struct Config {
-    /// `core`, `host` or `app` (D4's `comp`, the file prefix).
+    /// `core`, `host` or `app` (the record's `comp`, the file prefix).
     pub comp: &'static str,
-    /// The folder (D6), held open; None: records at `warn` and above go to stderr, as today.
+    /// The folder, held open; None: records at `warn` and above go to stderr, as today.
     pub dir: Option<(OwnedFd, PathBuf)>,
     /// The launch levels (the launch variable's spec over [`crate::DEFAULT_LEVELS`]).
     pub levels: u64,
@@ -108,7 +108,7 @@ pub struct Installed {
     pub previous: Option<String>,
     /// Whether the previous session's file ended cleanly (None: no previous session).
     pub previous_clean: Option<bool>,
-    /// S8: the folder's `current` file is held by a live process (not a previous session).
+    /// The folder's `current` file is held by a live process (not a previous session).
     pub previous_running: bool,
 }
 
@@ -131,7 +131,7 @@ impl Installed {
     }
 }
 
-/// `system.logInfo`'s answer.
+/// [`info`]'s answer.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub struct Info {
@@ -149,7 +149,7 @@ pub struct Info {
     pub launch_levels: u64,
     /// The time left before the levels return to the launch word (ms); None: no expiry.
     pub expires_in_ms: Option<u64>,
-    /// `env`, `file` or `process` (S6).
+    /// `env`, `file` or `process`.
     pub salt_source: &'static str,
 }
 
@@ -175,17 +175,17 @@ static FLUSHED_SEQ: AtomicU64 = AtomicU64::new(0);
 static WRITTEN: AtomicU64 = AtomicU64::new(0);
 static STOPPED: AtomicBool = AtomicBool::new(false);
 static LAUNCH: AtomicU64 = AtomicU64::new(crate::DEFAULT_LEVELS);
-/// The expiry of `system.setLog`'s levels, in host-clock ns (0: none).
+/// The expiry of [`set_levels`]'s levels, in host-clock ns (0: none).
 static EXPIRES: AtomicU64 = AtomicU64::new(0);
-/// N4: `set_levels` and the expiry change the word and `EXPIRES` together under this (never a realtime thread).
+/// `set_levels` and the expiry change the word and `EXPIRES` together under this (never a realtime thread).
 /// It is held only for those stores and [`level_state`]'s
 /// loads, never across I/O, a record's emission, a plugin call or any wait, so a child's Inline `log.set` (its reader
 /// thread) never waits behind its message thread.
 static LEVEL_LOCK: Mutex<()> = Mutex::new(());
-/// L2: bumped by every [`set_levels`] (never by an expiry), under [`LEVEL_LOCK`]. Each bridge supervisor keeps
+/// Bumped by every [`set_levels`] (never by an expiry), under [`LEVEL_LOCK`]. Each bridge supervisor keeps
 /// the last value it forwarded to its child.
 static LEVEL_GEN: AtomicU64 = AtomicU64::new(0);
-/// L2: `log.set` outcomes, summed over every bridge of this process (`system.logInfo.childLogSet`).
+/// `log.set` outcomes, summed over every bridge of this process ([`Info`]'s child counts).
 static CHILD_LOG_SET: [AtomicU64; 4] = [
     AtomicU64::new(0),
     AtomicU64::new(0),
@@ -217,12 +217,12 @@ pub fn record_count_for_tests() -> u64 {
     WRITTEN.load(Ordering::Relaxed)
 }
 
-/// The seq of the last line that reached the file (D9: the crash line names it; N2: only lines actually written).
+/// The seq of the last line that reached the file (the crash line names it; only lines actually written).
 pub fn flushed_seq() -> u64 {
     FLUSHED_SEQ.load(Ordering::Relaxed)
 }
 
-/// The levels word clamped to at most `max` in every area (S7: a production launch above `info`).
+/// The levels word clamped to at most `max` in every area (a production launch above `info`).
 pub fn clamp(word: u64, max: Level) -> u64 {
     let mut w = word;
     for a in crate::AREAS {
@@ -249,7 +249,7 @@ pub fn child_args() -> Vec<OsString> {
     }
 }
 
-/// The children's extra environment when a drainer runs: the launch variable (R2: this process's LAUNCH levels, already
+/// The children's extra environment when a drainer runs: the launch variable (this process's LAUNCH levels, already
 /// clamped as its own, never a temporary level) and the salt variable (the salt in effect: one key, so parent and
 /// child hash a name alike).
 pub fn child_env() -> Vec<(OsString, OsString)> {
@@ -265,7 +265,7 @@ pub fn child_env() -> Vec<(OsString, OsString)> {
     ]
 }
 
-/// R2: `env` with every inherited copy of the two variables removed and [`child_env`] appended (one of each, no
+/// `env` with every inherited copy of the two variables removed and [`child_env`] appended (one of each, no
 /// duplicates). Without a drainer, `env` is unchanged.
 pub fn with_child_env(mut env: Vec<(OsString, OsString)>) -> Vec<(OsString, OsString)> {
     let add = child_env();
@@ -287,7 +287,7 @@ fn install_why(cfg: Config) -> Result<Installed, String> {
     open_file_why()
 }
 
-/// Starts the drainer (once per process) and settles the salt; the file waits for [`open_file`] (B1).
+/// Starts the drainer (once per process) and settles the salt; the file waits for [`open_file`].
 pub fn install_deferred(cfg: Config) -> Result<(), crate::Error> {
     install_deferred_why(cfg).map_err(crate::Error)
 }
@@ -301,7 +301,7 @@ fn install_deferred_why(cfg: Config) -> Result<(), String> {
     let now = wall_ns();
     let start_mono = mono_ns();
     let dir_path = cfg.dir.as_ref().map(|d| d.1.clone());
-    // S6 / S3: the salt, before any record can hash a name.
+    // The salt, before any record can hash a name.
     let mut salt_notes: Vec<String> = Vec::new();
     let mut chosen: Option<([u8; 16], &'static str)> = None;
     if let Some(h) = &cfg.salt {
@@ -382,7 +382,7 @@ fn install_deferred_why(cfg: Config) -> Result<(), String> {
     Ok(())
 }
 
-/// B1: opens the session's file (links, cap sweep, `session.start`, then the records kept so far). Once; without a
+/// Opens the session's file (links, cap sweep, `session.start`, then the records kept so far). Once; without a
 /// folder it answers `file: None`.
 pub fn open_file() -> Result<Installed, crate::Error> {
     open_file_why().map_err(crate::Error)
@@ -445,7 +445,7 @@ fn to_stderr(r: &Record) {
     runecraft_rt::os::write_stderr_raw(&out);
 }
 
-/// Hands a realtime ring's reader to the drainer (false: no drainer, or its queue is full; N11: a refusal is
+/// Hands a realtime ring's reader to the drainer (false: no drainer, or its queue is full; a refusal is
 /// counted and recorded, never silent).
 pub(crate) fn register(r: RtReader, thread: &'static str) -> bool {
     let Some(g) = G.get() else { return false };
@@ -462,7 +462,7 @@ pub(crate) fn register(r: RtReader, thread: &'static str) -> bool {
     false
 }
 
-/// `system.setLog`: the levels now, until `expires` (then the launch levels again); None: until changed.
+/// Sets the levels now, until `expires` (then the launch levels again); None: until changed.
 pub fn set_levels(word: u64, expires: Option<Duration>) {
     {
         let _g = LEVEL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -486,7 +486,7 @@ pub fn set_levels(word: u64, expires: Option<Duration>) {
     );
 }
 
-/// L2: one consistent read of the level state (under [`LEVEL_LOCK`]), for a bridge supervisor forwarding it.
+/// One consistent read of the level state (under [`LEVEL_LOCK`]), for a bridge supervisor forwarding it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LevelState {
@@ -532,7 +532,7 @@ pub fn level_state() -> LevelState {
     }
 }
 
-/// L2: a `log.set` sent, and what the child answered: applied (the reply names the word sent), refused (an error
+/// A `log.set` sent, and what the child answered: applied (the reply names the word sent), refused (an error
 /// reply), or a different word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChildLogSet {
@@ -591,7 +591,7 @@ pub fn child_log_set() -> ChildLogSetCounts {
     }
 }
 
-/// `system.logInfo`.
+/// The log state: levels, expiry, file, salt source and the children's `log.set` outcomes.
 pub fn info() -> Info {
     let exp = EXPIRES.load(Ordering::Relaxed);
     Info {
@@ -629,7 +629,7 @@ fn on_drainer_thread() -> bool {
         .is_some_and(|g| std::thread::current().name() == Some(g.vocab.thread))
 }
 
-/// D9: flush what is queued and wait at most `timeout` (the panic hook's 20 ms). Never on a realtime thread; a no-op
+/// Flushes what is queued and waits at most `timeout` (the panic hook's 20 ms). Never on a realtime thread; a no-op
 /// on the drainer itself (a panic there) and without a drainer.
 pub fn flush_bounded(timeout: Duration) {
     let Some(g) = G.get() else { return };
@@ -644,7 +644,7 @@ pub fn flush_bounded(timeout: Duration) {
 }
 
 /// Writes `session.end` (when a file is open), flushes and joins the drainer (at most ~1 s). Records after it go to
-/// stderr (warn and up). Every orderly exit of the host application calls it, a refused start included (B1).
+/// stderr (warn and up). Every orderly exit of the host application calls it, a refused start included.
 pub fn shutdown() {
     let Some(g) = G.get() else { return };
     let deadline = Instant::now() + Duration::from_secs(1);
@@ -662,9 +662,9 @@ pub fn shutdown() {
 struct Drainer {
     rx: Receiver<Msg>,
     writer: Option<Writer>,
-    /// B1: the folder, until [`open_file`].
+    /// The folder, until [`open_file`].
     pending_dir: Option<(OwnedFd, PathBuf)>,
-    /// B1: the lines formatted before the open.
+    /// The lines formatted before the open.
     pre_open: Vec<u8>,
     pre_open_lost: u64,
     rings: Vec<RtReader>,
@@ -673,7 +673,7 @@ struct Drainer {
     caps: Caps,
     pid: u32,
     seq: u64,
-    /// N2: the seq of the last line the writer took.
+    /// The seq of the last line the writer took.
     accepted_seq: u64,
     line: Vec<u8>,
     urgent: bool,
@@ -686,7 +686,7 @@ struct Drainer {
     echo: bool,
     stopped_lines: u64,
     reported_lost: u64,
-    /// R1: drops not yet reported, per source.
+    /// Drops not yet reported, per source.
     drops_pending: Vec<(&'static str, u64)>,
     last_drop_report: Option<Instant>,
     file_name: Option<PathBuf>,
@@ -769,7 +769,7 @@ impl Drainer {
         *FILE.lock().unwrap_or_else(|e| e.into_inner()) = installed.file.clone();
         self.file_name = installed.file.clone();
         self.writer = Some(w);
-        // session.start first, stamped at install, so it sorts before every record of the session (D5).
+        // session.start first, stamped at install, so it sorts before every record of the session.
         let fields = [
             ("previous", installed.previous.clone().into()),
             ("previousClean", installed.previous_clean.into()),
@@ -790,7 +790,7 @@ impl Drainer {
         );
         crate::json::push_fields(&mut self.line, fields.iter().map(|(k, v)| (*k, v)));
         self.end(Level::Info);
-        // S3: where the salt came from; loud when it fell back.
+        // Where the salt came from; loud when it fell back.
         let notes = std::mem::take(&mut self.salt_notes);
         let level = if notes.is_empty() {
             Level::Info
@@ -959,7 +959,7 @@ impl Drainer {
         }
         let Some(w) = self.writer.as_mut() else {
             if self.pending_dir.is_some() {
-                // B1: kept until the open.
+                // Kept until the open.
                 if self.pre_open.len() + self.line.len() <= PRE_OPEN_BYTES {
                     self.pre_open.extend_from_slice(&self.line);
                 } else {
@@ -978,7 +978,7 @@ impl Drainer {
             self.accepted_seq = self.seq;
         }
         if loud {
-            // N1: a warning or an error is written now, not after the rest of this drain pass.
+            // A warning or an error is written now, not after the rest of this drain pass.
             self.flush();
         }
     }
@@ -1069,7 +1069,7 @@ impl Drainer {
         }
     }
 
-    /// R1: the drops, coalesced: at most one `log.dropped` per source a minute (the first at once), and at the end. A
+    /// The drops, coalesced: at most one `log.dropped` per source a minute (the first at once), and at the end. A
     /// loss record that itself hits the file's ceiling is not counted again (no record-about-the-record loop).
     fn report_drops(&mut self, force: bool) {
         if self.drops_pending.is_empty() {
@@ -1152,7 +1152,7 @@ impl Drainer {
             None => false,
         };
         if ok {
-            // N2: only a seq that reached the file; D9: the fatal-signal line names it.
+            // Only a seq that reached the file: the fatal-signal line names it.
             FLUSHED_SEQ.store(self.accepted_seq, Ordering::Relaxed);
             if let Some(f) = self.on_flushed {
                 f(self.accepted_seq);

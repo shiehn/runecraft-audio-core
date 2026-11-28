@@ -73,7 +73,7 @@ fn one_session_through_the_drainer() {
     for k in [
         "ts", "mono", "level", "area", "thread", "seq", "pid", "comp", "corr", "msg", "fields",
     ] {
-        assert!(v[0].get(k).is_some(), "D4 schema: {k}");
+        assert!(v[0].get(k).is_some(), "the record schema: {k}");
     }
     assert_eq!(v[0]["comp"], "core");
     assert_eq!(v[0]["pid"], std::process::id());
@@ -102,7 +102,7 @@ fn one_session_through_the_drainer() {
     assert!(call["fields"]["track"].as_str().unwrap().starts_with("h:"));
     assert!(
         !std::fs::read_to_string(&file).unwrap().contains("Secret"),
-        "D8: names are hashed"
+        "names are hashed"
     );
     let seqs: Vec<u64> = v.iter().map(|l| l["seq"].as_u64().unwrap()).collect();
     assert!(

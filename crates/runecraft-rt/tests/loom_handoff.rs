@@ -13,7 +13,7 @@
 //! - the drain's window (A (ii)): a producer that publishes a second batch, and a third
 //!   that needs the slots the drain is reading, between the drain's `tail` load and its one `head` store: that drain
 //!   sees none of them, the next sees all of them, and no slot is written while the drain can still read it;
-//! - the D5 owner word: control's claim against a late IOProc call, which touches nothing but its output;
+//! - the owner word: control's claim against a late IOProc call, which touches nothing but its output;
 //! - and, as a `should_panic` model, the plain-load (no pin) mailbox mutant: loom must find its use-after-free.
 #![cfg(loom)]
 

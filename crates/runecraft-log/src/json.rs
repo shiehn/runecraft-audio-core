@@ -1,5 +1,5 @@
-//! D4: the line format. One JSON object per line, the shared schema of core, host and app:
-//! `ts, mono, level, area, thread, seq, pid, comp, corr, msg, fields`. Hand-written (no third-party code, D1); every
+//! The line format. One JSON object per line, the shared schema of core, host and app:
+//! `ts, mono, level, area, thread, seq, pid, comp, corr, msg, fields`. Hand-written (no third-party code); every
 //! string is escaped per RFC 8259, a non-finite float is `null`.
 
 use crate::Value;
@@ -147,7 +147,7 @@ fn civil(days: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// `ts` (D4): UTC ISO-8601 with microseconds, `2026-11-10T21:04:05.123456Z`.
+/// `ts`: UTC ISO-8601 with microseconds, `2026-11-10T21:04:05.123456Z`.
 pub fn format_ts(ts_ns: u64) -> String {
     let secs = (ts_ns / 1_000_000_000) as i64;
     let micros = (ts_ns % 1_000_000_000) / 1000;
@@ -161,7 +161,7 @@ pub fn format_ts(ts_ns: u64) -> String {
     )
 }
 
-/// The file stamp (D5): `20261110T210405Z`.
+/// The file stamp: `20261110T210405Z`.
 pub fn utc_stamp(ts_ns: u64) -> String {
     let secs = (ts_ns / 1_000_000_000) as i64;
     let (y, mo, d) = civil(secs.div_euclid(86_400));

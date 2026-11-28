@@ -2,7 +2,7 @@
 //! of wired (`mlock`ed) memory for everything the realtime path reads or writes, and the [`RtMem`] marker that makes
 //! "every field the callback reaches lives in it" a compile-time property.
 //!
-//! **The handles.** Every block is owned by exactly one handle (B2):
+//! **The handles.** Every block is owned by exactly one handle:
 //! - [`ArenaBox<T>`]: one `T`;
 //! - [`ArenaSlice<T>`]: a fixed-length `[T]` (no push, no growth: its length is set when it is made);
 //! - [`ArenaArc<[T]>`]: a shared, immutable `[T]` with an atomic count (the schedule's `Arc<[NoteEvent]>`-style tables
@@ -11,8 +11,8 @@
 //!   `ArenaArc<[T]>` of length 1.
 //!
 //! There is no raw-pointer API: a block's memory is reached only through `Deref` / `DerefMut` of its live handle, so
-//! no address outlives its owner, and the existing retirement paths (the return ring, the graveyard, `Spares::keep`,
-//! `reclaim_stopped`) carry a block's lifetime as they carry a `Box`'s. The one exception, test-only (debug builds),
+//! no address outlives its owner, and the existing retirement paths (the return ring, the graveyard, the spare
+//! pools) carry a block's lifetime as they carry a `Box`'s. The one exception, test-only (debug builds),
 //! is [`RtArena::contains`], which takes an address and reports whether it lies in a wired chunk; it never yields one.
 //!
 //! **Threads.** Allocation is serialized by one `std::sync::Mutex` and callable from any non-realtime thread (control,
@@ -23,7 +23,7 @@
 //! ring (wired, preallocated, lock-free, multi-producer), which [`RtArena::drain_orphans`] (control's tick) frees; when
 //! the ring is full the block is leaked and counted ([`ArenaStats::orphaned`]).
 //!
-//! **The shape (S3).**
+//! **The shape.**
 //! - Size classes, powers of two from 16 B to 64 KiB. Each chunk ([`CHUNK_BYTES`], one [`LockedRegion`]) serves one
 //!   class at a time; each class has a list of its partial chunks (wired ones first, so allocation prefers wired
 //!   memory) and each chunk a stack of its free blocks: an allocation is the head chunk's pop, a free its chunk's push,
@@ -41,7 +41,7 @@
 //!   soft cap `min(128 MiB, RAM / 64)` a chunk is left unwired and counted ([`ArenaStats::over_cap`]), never refused.
 //!
 //! **Owners and the unwired mode.** Every block carries an [`Owner`] tag (accounting per owner). [`Owner::Render`] is
-//! the offline renders' unwired mode (D2 does not bind a render): its blocks come from the system heap behind the same
+//! the offline renders' unwired mode (the wiring rule does not bind a render): its blocks come from the system heap behind the same
 //! handle types and never wire; they too go to the orphan ring when dropped on a realtime thread.
 //!
 //! **Exceptions the contract names.** The two `MAP_SHARED` regions (the telemetry object, the bridge region) cannot
@@ -102,7 +102,7 @@ pub enum Owner {
     Bridge = 2,
     /// An offline render: the unwired mode (system heap behind the same handles; never wired, never capped).
     Render = 3,
-    /// *(the child's R3; Q1)* The plugin-host child's chain memory (its scratch, the chain thread's atomics, its
+    /// The plugin-host child's chain memory (its scratch, the chain thread's atomics, its
     /// formats' Rust halves): wired and counted as the others; the child is its own process with its own arena.
     Host = 4,
 }
@@ -1485,7 +1485,7 @@ impl<T: std::fmt::Debug> std::fmt::Debug for ArenaArc<[T]> {
 #[repr(align(128))]
 pub struct LineAligned<T>(pub T);
 
-// ---------- RtMem (S6) ----------
+// ---------- RtMem ----------
 
 /// Memory the realtime path may hold: an arena handle, a plain `Copy` value, an atomic, or a
 /// fixed array, option or tuple of those. Not `Box`, `Vec`, `Arc`, `String`, references or raw pointers: their memory

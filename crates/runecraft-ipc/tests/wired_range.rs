@@ -1,8 +1,8 @@
-//! (the child's R3 rows 1; 2 and 13): memory wired in place.
+//! Memory wired in place.
 //! - `os::wire_range`: page-rounded, counted in `wired_range_bytes` and `LockedRegion::live_wired_bytes`, and read
 //!   back wired by the VM map (`user_wired_count`); its guard's `Drop` unwires (`--cfg mutant_wired_range_kept`
 //!   skips the `munlock`: this test must fail).
-//! - `bridge::Mapping::wire` (behind the region views' `Region::wire` / `ChildPage::wire`): idempotent, counted, unwired
+//! - `bridge::Mapping::wire` (behind the region views' wiring): idempotent, counted, unwired
 //!   before the unmap.
 //! - `os::wire_stack_top` on a thread of its own, clamped to the stack; `os::stack_high_water` sees a probe's depth.
 //!
@@ -18,6 +18,7 @@ fn wired_count(addr: usize) -> u16 {
 }
 
 #[inline(never)]
+#[cfg(not(target_os = "linux"))]
 fn deep(n: usize) -> u64 {
     let mut a = [0u8; 4096];
     a[n % 4096] = n as u8;
@@ -53,17 +54,26 @@ fn memory_wired_in_place_is_counted_read_back_and_unwired_on_drop() {
         total0 + 2 * page,
         "the process total includes ranges"
     );
-    assert!(
-        wired_count(p as usize) >= 1,
-        "the VM map does not read the range wired"
-    );
+    // The VM map's wired count is read through `os::vm_region_info`, which is macOS's (`None` elsewhere): the
+    // read-back runs there; the counters above and below run on every OS.
+    let vm_map = cfg!(target_os = "macos");
+    if vm_map {
+        assert!(
+            wired_count(p as usize) >= 1,
+            "the VM map does not read the range wired"
+        );
+    } else {
+        eprintln!("wired_range: the VM map read-back is skipped: os::vm_region_info is macOS only");
+    }
     drop(w);
     assert_eq!(os::wired_range_bytes(), r0);
-    assert_eq!(
-        wired_count(p as usize),
-        0,
-        "the guard's drop left the range wired (no munlock)"
-    );
+    if vm_map {
+        assert_eq!(
+            wired_count(p as usize),
+            0,
+            "the guard's drop left the range wired (no munlock)"
+        );
+    }
     // An empty range: nothing, no syscall.
     // SAFETY: a zero-length range names no memory.
     let e = unsafe { os::wire_range(p, 0) }.unwrap();
@@ -72,20 +82,25 @@ fn memory_wired_in_place_is_counted_read_back_and_unwired_on_drop() {
     drop(region);
 
     // A shm mapping (the bridge's Region / ChildPage view): idempotent, counted, unwired before the unmap.
+    // The mapping rounds its length up to `bridge::PAGE`, which need not be the platform's page (4 KiB on Linux).
     let (m, _fd) = runecraft_ipc::bridge::Mapping::create(5 * page).unwrap();
+    let len = (5 * page).div_ceil(runecraft_ipc::bridge::PAGE) * runecraft_ipc::bridge::PAGE;
     assert_eq!(m.wired_bytes(), 0);
-    assert_eq!(m.wire().unwrap(), 5 * page);
-    assert_eq!(m.wire().unwrap(), 5 * page, "idempotent");
-    assert_eq!(m.wired_bytes(), 5 * page);
+    assert_eq!(m.wire().unwrap(), len);
+    assert_eq!(m.wire().unwrap(), len, "idempotent");
+    assert_eq!(m.wired_bytes(), len);
     assert_eq!(
         os::wired_range_bytes(),
-        r0 + 5 * page,
+        r0 + len,
         "wired once, counted once"
     );
     drop(m);
     assert_eq!(os::wired_range_bytes(), r0, "the mapping's drop unwired it");
 
     // The stack: on a thread of its own, the top K wired, clamped to the stack; the high-water mark of a probe.
+    // The stack's bounds are read on macOS and Windows; on Linux `stack_bounds` is not implemented yet (see
+    // `the_stack_bounds_are_not_yet_read_on_linux`).
+    #[cfg(not(target_os = "linux"))]
     std::thread::Builder::new()
         .stack_size(1 << 20)
         .spawn(move || {
@@ -131,4 +146,16 @@ fn memory_wired_in_place_is_counted_read_back_and_unwired_on_drop() {
         .join()
         .unwrap();
     assert_eq!(os::wired_range_bytes(), r0, "every stack guard unwired");
+}
+
+/// The documented gap: Linux does not read a thread's stack bounds yet, so the stack wiring above is not run there.
+/// When the Linux reads land, this test must be updated (it then fails, by design).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_stack_bounds_are_not_yet_read_on_linux() {
+    assert_eq!(
+        os::stack_bounds(),
+        None,
+        "Linux reads stack bounds now: update this test and wired_range"
+    );
 }

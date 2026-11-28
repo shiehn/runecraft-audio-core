@@ -1,4 +1,4 @@
-//! R1: at the file's hard ceiling (a rotation that cannot open its file), the drops are coalesced:
+//! At the file's hard ceiling (a rotation that cannot open its file), the drops are coalesced:
 //! one `log.dropped` per source at once, the rest summed to the end; the loss records themselves are not counted
 //! again, so the log never loops on its own loss (and stderr gets no 20/s stream).
 use runecraft_log::{Config, Level, log};

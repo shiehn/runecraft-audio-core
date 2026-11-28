@@ -3,8 +3,10 @@
 #[doc(hidden)] pub fn runecraft_ipc::process::EntryParent::changed(self) -> bool
 #[non_exhaustive] pub enum runecraft_ipc::Error
 #[non_exhaustive] pub enum runecraft_ipc::bridge::DoorbellKind
+#[non_exhaustive] pub enum runecraft_ipc::bridge::sync::Waited
 #[non_exhaustive] pub enum runecraft_ipc::process::ChildExit
 #[non_exhaustive] pub enum runecraft_ipc::process::GroupKillError
+#[non_exhaustive] pub struct runecraft_ipc::bridge::HubSet {private fields}
 #[non_exhaustive] pub struct runecraft_ipc::bridge::MachMessage
 #[non_exhaustive] pub struct runecraft_ipc::bridge::TooManyWaiters
 #[non_exhaustive] pub struct runecraft_ipc::dirfd::Entry
@@ -15,6 +17,7 @@ impl core::clone::Clone for runecraft_ipc::Error
 impl core::clone::Clone for runecraft_ipc::bridge::DoorbellKind
 impl core::clone::Clone for runecraft_ipc::bridge::TooManyWaiters
 impl core::clone::Clone for runecraft_ipc::bridge::WakeError
+impl core::clone::Clone for runecraft_ipc::bridge::sync::WaitError
 impl core::clone::Clone for runecraft_ipc::bridge::sync::Waited
 impl core::clone::Clone for runecraft_ipc::channel::Access
 impl core::clone::Clone for runecraft_ipc::channel::RecvStatus
@@ -28,6 +31,7 @@ impl core::clone::Clone for runecraft_ipc::uds::PeerCred
 impl core::clone::TrivialClone for runecraft_ipc::bridge::DoorbellKind
 impl core::clone::TrivialClone for runecraft_ipc::bridge::TooManyWaiters
 impl core::clone::TrivialClone for runecraft_ipc::bridge::WakeError
+impl core::clone::TrivialClone for runecraft_ipc::bridge::sync::WaitError
 impl core::clone::TrivialClone for runecraft_ipc::bridge::sync::Waited
 impl core::clone::TrivialClone for runecraft_ipc::channel::Access
 impl core::clone::TrivialClone for runecraft_ipc::channel::RecvStatus
@@ -41,6 +45,7 @@ impl core::cmp::Eq for runecraft_ipc::Error
 impl core::cmp::Eq for runecraft_ipc::bridge::DoorbellKind
 impl core::cmp::Eq for runecraft_ipc::bridge::TooManyWaiters
 impl core::cmp::Eq for runecraft_ipc::bridge::WakeError
+impl core::cmp::Eq for runecraft_ipc::bridge::sync::WaitError
 impl core::cmp::Eq for runecraft_ipc::bridge::sync::Waited
 impl core::cmp::Eq for runecraft_ipc::channel::Access
 impl core::cmp::Eq for runecraft_ipc::channel::RecvStatus
@@ -54,6 +59,7 @@ impl core::cmp::PartialEq for runecraft_ipc::Error
 impl core::cmp::PartialEq for runecraft_ipc::bridge::DoorbellKind
 impl core::cmp::PartialEq for runecraft_ipc::bridge::TooManyWaiters
 impl core::cmp::PartialEq for runecraft_ipc::bridge::WakeError
+impl core::cmp::PartialEq for runecraft_ipc::bridge::sync::WaitError
 impl core::cmp::PartialEq for runecraft_ipc::bridge::sync::Waited
 impl core::cmp::PartialEq for runecraft_ipc::channel::Access
 impl core::cmp::PartialEq for runecraft_ipc::channel::RecvStatus
@@ -68,17 +74,20 @@ impl core::default::Default for runecraft_ipc::digest::Sha256
 impl core::error::Error for runecraft_ipc::Error
 impl core::error::Error for runecraft_ipc::bridge::TooManyWaiters
 impl core::error::Error for runecraft_ipc::bridge::WakeError
+impl core::error::Error for runecraft_ipc::bridge::sync::WaitError
 impl core::error::Error for runecraft_ipc::process::GroupKillError
 impl core::fmt::Debug for runecraft_ipc::Error
 impl core::fmt::Debug for runecraft_ipc::bridge::Doorbell
 impl core::fmt::Debug for runecraft_ipc::bridge::DoorbellKind
 impl core::fmt::Debug for runecraft_ipc::bridge::FanOutEndpoint
+impl core::fmt::Debug for runecraft_ipc::bridge::HubSet
 impl core::fmt::Debug for runecraft_ipc::bridge::MachMessage
 impl core::fmt::Debug for runecraft_ipc::bridge::MachReceive
 impl core::fmt::Debug for runecraft_ipc::bridge::MachSend
 impl core::fmt::Debug for runecraft_ipc::bridge::Mapping
 impl core::fmt::Debug for runecraft_ipc::bridge::TooManyWaiters
 impl core::fmt::Debug for runecraft_ipc::bridge::WakeError
+impl core::fmt::Debug for runecraft_ipc::bridge::sync::WaitError
 impl core::fmt::Debug for runecraft_ipc::bridge::sync::Waited
 impl core::fmt::Debug for runecraft_ipc::channel::Access
 impl core::fmt::Debug for runecraft_ipc::channel::ChanRx
@@ -99,11 +108,13 @@ impl core::fmt::Debug for runecraft_ipc::uds::PeerCred
 impl core::fmt::Display for runecraft_ipc::Error
 impl core::fmt::Display for runecraft_ipc::bridge::TooManyWaiters
 impl core::fmt::Display for runecraft_ipc::bridge::WakeError
+impl core::fmt::Display for runecraft_ipc::bridge::sync::WaitError
 impl core::fmt::Display for runecraft_ipc::process::ChildExit
 impl core::fmt::Display for runecraft_ipc::process::GroupKillError
 impl core::marker::Copy for runecraft_ipc::bridge::DoorbellKind
 impl core::marker::Copy for runecraft_ipc::bridge::TooManyWaiters
 impl core::marker::Copy for runecraft_ipc::bridge::WakeError
+impl core::marker::Copy for runecraft_ipc::bridge::sync::WaitError
 impl core::marker::Copy for runecraft_ipc::bridge::sync::Waited
 impl core::marker::Copy for runecraft_ipc::channel::Access
 impl core::marker::Copy for runecraft_ipc::channel::RecvStatus
@@ -117,12 +128,14 @@ impl core::marker::Send for runecraft_ipc::Error
 impl core::marker::Send for runecraft_ipc::bridge::Doorbell
 impl core::marker::Send for runecraft_ipc::bridge::DoorbellKind
 impl core::marker::Send for runecraft_ipc::bridge::FanOutEndpoint
+impl core::marker::Send for runecraft_ipc::bridge::HubSet
 impl core::marker::Send for runecraft_ipc::bridge::MachMessage
 impl core::marker::Send for runecraft_ipc::bridge::MachReceive
 impl core::marker::Send for runecraft_ipc::bridge::MachSend
 impl core::marker::Send for runecraft_ipc::bridge::Mapping
 impl core::marker::Send for runecraft_ipc::bridge::TooManyWaiters
 impl core::marker::Send for runecraft_ipc::bridge::WakeError
+impl core::marker::Send for runecraft_ipc::bridge::sync::WaitError
 impl core::marker::Send for runecraft_ipc::bridge::sync::Waited
 impl core::marker::Send for runecraft_ipc::channel::Access
 impl core::marker::Send for runecraft_ipc::channel::ChanRx
@@ -145,12 +158,14 @@ impl core::marker::Sync for runecraft_ipc::Error
 impl core::marker::Sync for runecraft_ipc::bridge::Doorbell
 impl core::marker::Sync for runecraft_ipc::bridge::DoorbellKind
 impl core::marker::Sync for runecraft_ipc::bridge::FanOutEndpoint
+impl core::marker::Sync for runecraft_ipc::bridge::HubSet
 impl core::marker::Sync for runecraft_ipc::bridge::MachMessage
 impl core::marker::Sync for runecraft_ipc::bridge::MachReceive
 impl core::marker::Sync for runecraft_ipc::bridge::MachSend
 impl core::marker::Sync for runecraft_ipc::bridge::Mapping
 impl core::marker::Sync for runecraft_ipc::bridge::TooManyWaiters
 impl core::marker::Sync for runecraft_ipc::bridge::WakeError
+impl core::marker::Sync for runecraft_ipc::bridge::sync::WaitError
 impl core::marker::Sync for runecraft_ipc::bridge::sync::Waited
 impl core::marker::Sync for runecraft_ipc::channel::Access
 impl core::marker::Sync for runecraft_ipc::channel::ChanRx
@@ -201,7 +216,6 @@ pub const runecraft_ipc::instance::INSTANCE_ID_LIMIT: u64 = _
 pub const runecraft_ipc::process::PID_LIST_MAX: usize = 4096
 pub const runecraft_ipc::process::unix::GETENTROPY_MAX: usize = 256
 pub const runecraft_ipc::uds::MAX_FDS: usize = 4
-pub enum runecraft_ipc::bridge::sync::Waited
 pub enum runecraft_ipc::channel::Access
 pub enum runecraft_ipc::channel::RecvStatus
 pub field runecraft_ipc::bridge::MachMessage::port: core::option::Option<runecraft_ipc::bridge::MachSend>
@@ -231,11 +245,16 @@ pub fn runecraft_ipc::bridge::Doorbell::create(kind: runecraft_ipc::bridge::Door
 pub fn runecraft_ipc::bridge::Doorbell::endpoint(&self, slot: u8) -> core::result::Result<(runecraft_ipc::bridge::FanOutEndpoint, alloc::vec::Vec<runecraft_ipc::channel::Transferable>), runecraft_ipc::bridge::TooManyWaiters>
 pub fn runecraft_ipc::bridge::Doorbell::from_transferables(kind: runecraft_ipc::bridge::DoorbellKind, objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>) -> core::io::error::Result<runecraft_ipc::bridge::Doorbell>
 pub fn runecraft_ipc::bridge::Doorbell::kind(&self) -> runecraft_ipc::bridge::DoorbellKind
+pub fn runecraft_ipc::bridge::Doorbell::receive_endpoint(&self, slot: u8, objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>) -> core::io::error::Result<runecraft_ipc::bridge::FanOutEndpoint>
 pub fn runecraft_ipc::bridge::Doorbell::transferables(&self) -> core::io::error::Result<alloc::vec::Vec<runecraft_ipc::channel::Transferable>>
 pub fn runecraft_ipc::bridge::Doorbell::waker<'a>(&'a self, word: &'a core::sync::atomic::AtomicU64) -> runecraft_ipc::bridge::Waker<'a>
 pub fn runecraft_ipc::bridge::FanOutEndpoint::from_transferables(slot: u8, objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>) -> core::io::error::Result<runecraft_ipc::bridge::FanOutEndpoint>
 pub fn runecraft_ipc::bridge::FanOutEndpoint::slot(&self) -> u8
 pub fn runecraft_ipc::bridge::FanOutEndpoint::wait(&self, word: &core::sync::atomic::AtomicU64, seen: u64, deadline: core::option::Option<std::time::Instant>) -> runecraft_ipc::bridge::sync::Waited
+pub fn runecraft_ipc::bridge::HubSet::create(groups: u8) -> core::io::error::Result<(runecraft_ipc::bridge::HubSet, alloc::vec::Vec<runecraft_ipc::channel::Transferable>)>
+pub fn runecraft_ipc::bridge::HubSet::doorbell(&self, group: u8) -> core::io::error::Result<runecraft_ipc::bridge::Doorbell>
+pub fn runecraft_ipc::bridge::HubSet::from_transferables(groups: u8, objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>) -> core::io::error::Result<runecraft_ipc::bridge::HubSet>
+pub fn runecraft_ipc::bridge::HubSet::groups(&self) -> u8
 pub fn runecraft_ipc::bridge::MachMessage::new(token: u64, port: core::option::Option<runecraft_ipc::bridge::MachSend>, sender_pid: i32) -> runecraft_ipc::bridge::MachMessage
 pub fn runecraft_ipc::bridge::MachReceive::check_in(service: &str) -> core::io::error::Result<runecraft_ipc::bridge::MachReceive>
 pub fn runecraft_ipc::bridge::MachReceive::make_send(&self) -> core::io::error::Result<runecraft_ipc::bridge::MachSend>
@@ -261,6 +280,7 @@ pub fn runecraft_ipc::bridge::Waker::wait(&self, seen: u64, deadline: core::opti
 pub fn runecraft_ipc::bridge::Waker::wake(&self) -> core::result::Result<(), runecraft_ipc::bridge::WakeError>
 pub fn runecraft_ipc::bridge::Waker::wake_all(&self) -> core::result::Result<(), runecraft_ipc::bridge::WakeError>
 pub fn runecraft_ipc::bridge::Waker::word(&self) -> &'a core::sync::atomic::AtomicU64
+pub fn runecraft_ipc::bridge::sync::WaitError::errno(self) -> i32
 pub fn runecraft_ipc::bridge::take_registered_port() -> core::option::Option<runecraft_ipc::bridge::MachSend>
 pub fn runecraft_ipc::bridge::unix::MappingExt::from_fd(fd: std::os::fd::owned::BorrowedFd<'_>, len: usize) -> core::io::error::Result<Self>
 pub fn runecraft_ipc::channel::ChanRx::recv(&mut self, buf: &mut [u8], objs: &mut alloc::vec::Vec<runecraft_ipc::channel::Transferable>, deadline: core::option::Option<std::time::Instant>) -> core::io::error::Result<runecraft_ipc::channel::RecvStatus>
@@ -371,6 +391,7 @@ pub struct runecraft_ipc::bridge::MachSend {private fields}
 pub struct runecraft_ipc::bridge::Mapping {private fields}
 pub struct runecraft_ipc::bridge::WakeError(_);
 pub struct runecraft_ipc::bridge::Waker<'a> {private fields}
+pub struct runecraft_ipc::bridge::sync::WaitError(_);
 pub struct runecraft_ipc::channel::ChanRx {private fields}
 pub struct runecraft_ipc::channel::ChanTx {private fields}
 pub struct runecraft_ipc::channel::ChildEnd {private fields}
@@ -394,6 +415,7 @@ pub variant runecraft_ipc::Error::Os(i32)
 pub variant runecraft_ipc::Error::Refused(alloc::string::String)
 pub variant runecraft_ipc::bridge::DoorbellKind::FanOut
 pub variant runecraft_ipc::bridge::DoorbellKind::One
+pub variant runecraft_ipc::bridge::sync::Waited::Failed(runecraft_ipc::bridge::sync::WaitError)
 pub variant runecraft_ipc::bridge::sync::Waited::TimedOut
 pub variant runecraft_ipc::bridge::sync::Waited::Woken
 pub variant runecraft_ipc::channel::Access::ReadOnly

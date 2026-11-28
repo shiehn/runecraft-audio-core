@@ -13,7 +13,7 @@ use runecraft_rt::handoff::{Consumer, Producer};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// One realtime record (D3): exactly 64 bytes, `Copy`, no pointer; the contract's
+/// One realtime record: exactly 64 bytes, `Copy`, no pointer; the contract's
 /// [`runecraft_contracts::log::RtEvent`] (`code` a row of the event table, `corr` [`crate::corr_hash`] of the id).
 pub use runecraft_contracts::log::RtEvent as RtRecord;
 
@@ -21,7 +21,7 @@ pub(crate) struct RtShared {
     pub(crate) drops: AtomicU64,
 }
 
-/// The realtime thread's end (D3): owned by that thread, `Send`, never shared.
+/// The realtime thread's end: owned by that thread, `Send`, never shared.
 pub struct RtLog {
     tx: Producer<RtRecord>,
     events: &'static [Event],
@@ -74,7 +74,7 @@ impl RtLog {
         crate::drainer::register(reader, thread).then_some(log)
     }
 
-    /// D3: one event, if its area's level is on. Realtime-safe (module docs).
+    /// One event, if its area's level is on. Realtime-safe (module docs).
     #[inline]
     pub fn event(&mut self, code: u16, corr: u64, a: [u64; 5]) {
         let Some(ev) = self.events.get(code as usize) else {

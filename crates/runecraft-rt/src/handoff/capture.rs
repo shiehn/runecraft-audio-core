@@ -16,9 +16,9 @@
 //! ([`CaptureProducer`], [`CaptureConsumer`]; `Send`, neither `Sync` nor `Clone`), so there is one producer and one
 //! consumer. Control holds the shared `Arc<CaptureShared>` for the epoch words and the gauges, which touch no slot.
 //!
-//! **The stamp ring** is the module's [`ring`](super::ring) of [`BlockStamp`]s (4,096 entries, D3).
+//! **The stamp ring** is the module's [`ring`](super::ring) of [`BlockStamp`]s (4,096 entries).
 //!
-//! **One block, both rings or neither** (R3). [`CaptureProducer::begin`] checks the stamp ring's room **and** the frame
+//! **One block, both rings or neither.** [`CaptureProducer::begin`] checks the stamp ring's room **and** the frame
 //! ring's room before it hands out a [`BlockWriter`]; nothing is published until [`BlockWriter::commit`], which
 //! stores the frame `tail` first (Release) and then pushes the stamp (its own Release `tail`). A writer dropped without
 //! a commit publishes nothing. So a consumer that pops a stamp (Acquire) sees every one of its frames: the frame
@@ -26,12 +26,12 @@
 //! synchronises with it, so its later Acquire load of the frame `tail` returns at least the value stored with the
 //! block (coherence). The stamp's frames are then exactly the next `stamp.frames × channels` samples at `head`.
 //!
-//! **The take epoch** (D2 step 8, 0004 D9's req/ack). `req` is control's (Release). Each IOProc block is one
+//! **The take epoch** (a request word and an ack word). `req` is control's (Release). Each IOProc block is one
 //! [`BlockCycle`] ([`CaptureProducer::cycle`]): it loads `req` **once** (Acquire), the block's stamp is tagged with it,
 //! the block's reservation and commit borrow the cycle, and the cycle's drop stores `ack = req` (Release). So the order
 //! "epoch once, pushes, ack" is structural in the shipped code, and the loom model drives the same `cycle`. Control's Acquire load of `ack` ([`CaptureShared::acked`])
-//! that returns the stop's epoch **or any later one** ([`CaptureShared::acked_at_least`], a wrapping distance: red
-//! team B2, a stop followed by a start before the next block is acknowledged only as the start) therefore happens after
+//! that returns the stop's epoch **or any later one** ([`CaptureShared::acked_at_least`], a wrapping distance:
+//! a stop followed by a start before the next block is acknowledged only as the start) therefore happens after
 //! every push of every block that loaded an earlier epoch (one IO thread, program order, then the Release/Acquire
 //! pair), and no later block can load an earlier epoch (coherence of `req`). So a stop that has seen its ack has every
 //! block of the take published, and no block of it can follow.
@@ -44,8 +44,8 @@
 //! commit that publishes the stamp before the frames.
 //!
 //! N1: the producer's calls are loads, stores, and a bounded copy into wired memory: no allocation, lock or syscall.
-//! The rings are allocated and freed by control, never by the IOProc (D3: freed only after
-//! `AudioDeviceDestroyIOProcID` has returned, R7).
+//! The rings are allocated and freed by control, never by the IOProc (freed only after
+//! `AudioDeviceDestroyIOProcID` has returned).
 
 use super::{Consumer, Producer, StreamStorage, ring};
 use std::marker::PhantomData;
@@ -59,14 +59,14 @@ use std::sync::Arc;
 #[cfg(not(loom))]
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-/// The stamp ring's entries (D3: 4,096, about 5.5 s of 64-frame blocks).
+/// The stamp ring's entries (4,096, about 5.5 s of 64-frame blocks).
 pub const STAMP_RING_ENTRIES: usize = 4096;
 
 /// `BlockStamp::flags` bit 0: the IOProc saw a forward `mSampleTime` jump before this block (an input xrun; the
 /// placement rule fills it from `sample_time`, never from this bit).
 pub const STAMP_FORWARD_JUMP: u32 = 1 << 0;
 
-/// One captured block's stamp (D2 step 8): which take, where on the HAL's input timeline, and how many frames follow it
+/// One captured block's stamp: which take, where on the HAL's input timeline, and how many frames follow it
 /// in the frame ring. 32 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,13 +75,13 @@ pub struct BlockStamp {
     pub take_epoch: u32,
     /// `STAMP_*` bits.
     pub flags: u32,
-    /// `inInputTime.mSampleTime` of the block's first frame, as an integer (D2 step 2).
+    /// `inInputTime.mSampleTime` of the block's first frame, as an integer.
     pub sample_time: u64,
-    /// `inInputTime.mHostTime` of the block's first frame (mach ticks, raw: no latency term, B4).
+    /// `inInputTime.mHostTime` of the block's first frame (mach ticks, raw: no latency term).
     pub host_time: u64,
     /// Frames of this block in the frame ring (exactly these follow the stamp).
     pub frames: u32,
-    /// **Diagnostic only** (R3): frames not captured since the previous stamp that fitted (dropped blocks, skipped
+    /// **Diagnostic only:** frames not captured since the previous stamp that fitted (dropped blocks, skipped
     /// calls). Never used to place frames: placement reads `sample_time` alone.
     pub gap_frames: u32,
 }
@@ -100,16 +100,16 @@ pub struct CaptureShared {
     channels: usize,
     head: AtomicU64,
     tail: AtomicU64,
-    /// The take epoch's request and ack words, in their own small allocation (NS2: a stop lane holds only this, never
+    /// The take epoch's request and ack words, in their own small allocation (a stop lane holds only this, never
     /// the ring's storage).
     ctl: Arc<TakeControl>,
-    /// S9: `frame << 16 | epoch & 0xffff` of the take's first block and of its latest block's end, in two slots by
+    /// `frame << 16 | epoch & 0xffff` of the take's first block and of its latest block's end, in two slots by
     /// take parity (`(epoch >> 1) & 1`), so a take started at once after a stop never overwrites the stopped take's.
     take_head: [AtomicU64; 2],
     take_end: [AtomicU64; 2],
 }
 
-/// The device re-read's NS1: a superseded request word (its rings were replaced or closed) carries this bit, set
+/// A superseded request word (its rings were replaced or closed) carries this bit, set
 /// once by [`TakeControl::supersede`] with every exchange on the word failing from then on, so a stop through a stale
 /// stopper is told [`StopAnswer::Stale`]. Epochs therefore stay below 2^31 (they rise by two a take).
 pub const SUPERSEDED: u32 = 1 << 31;
@@ -117,7 +117,7 @@ pub const SUPERSEDED: u32 = 1 << 31;
 /// Rings generations, process-wide, one per [`capture_rings`] call.
 static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-/// The take epoch's words (D2 step 8; the stop lane of the device rework's S1), shared by the rings, the producer,
+/// The take epoch's words, shared by the rings, the producer,
 /// the consumer and any number of stop lanes ([`TakeControl`] handles). Every writer of `req` after the rings are
 /// handed out uses a compare-and-swap (or the one `fetch_or` of [`supersede`](Self::supersede)), so the word is
 /// linearizable: a take goes even exactly once, whoever ends it.
@@ -127,17 +127,17 @@ pub struct TakeControl {
     generation: u64,
 }
 
-/// What a stop on the stop lane did (the device re-read's NB1 and NS1).
+/// What a stop on the stop lane did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StopAnswer {
-    /// The exchange happened: the take ended now; its `TakeStopped` will follow.
+    /// The exchange happened: the take ended now; its stop report will follow.
     Stopped,
-    /// The take had already ended: its `TakeStopped` is sent or will be sent.
+    /// The take had already ended: its stop report is sent or will be sent.
     AlreadyEnded,
     /// The take's start is still queued: the start is cancelled (the word skips the epoch, `take − 1 → take + 1`), so
-    /// the device thread answers its `StartTake` with `Cancelled`, starts nothing and sends no `TakeStopped`.
+    /// the device thread answers its start as cancelled, starts nothing and sends no stop report.
     NotStarted,
-    /// This lane's rings were replaced or closed (use the stopper of the latest `Opened` or `Rings` reply), or `take`
+    /// This lane's rings were replaced or closed (use the stopper of the latest rings), or `take`
     /// is not a take this word can know (even, or more than one start ahead).
     Stale,
 }
@@ -221,7 +221,7 @@ unsafe impl Sync for CaptureShared {}
 
 /// A capture ring of `frames` frames × `channels` interleaved channels (both at least 1), zero-filled and wired if
 /// `mlock` allows (else usable unwired: [`CaptureShared::is_wired`]), and a stamp ring of `stamps` entries (rounded up
-/// to a power of two). Control calls it when the input device opens, before `AudioDeviceStart` (D3), never the IOProc.
+/// to a power of two). Control calls it when the input device opens, before `AudioDeviceStart`, never the IOProc.
 pub fn capture_rings(
     frames: usize,
     channels: usize,
@@ -277,7 +277,7 @@ impl CaptureShared {
         self.channels
     }
 
-    /// The bytes of frame memory (what 0007's wire budget counts).
+    /// The bytes of frame memory (what a memory budget counts).
     pub fn bytes(&self) -> u64 {
         self.cap * 4
     }
@@ -327,12 +327,12 @@ impl CaptureShared {
         self.ctl.req.store(epoch, Ordering::Release);
     }
 
-    /// The take epoch's words alone (a stop lane holds this, never the ring: NS2).
+    /// The take epoch's words alone (a stop lane holds this, never the ring).
     pub fn control(&self) -> Arc<TakeControl> {
         self.ctl.clone()
     }
 
-    /// device rework, S1: the stop lane. Stops take `take` (odd) with
+    /// The stop lane. Stops take `take` (odd) with
     /// `compare_exchange(take, take + 1)` (Release on success, so the IOProc's Acquire load of the epoch sees it), from
     /// control directly, so a stop never queues behind the device thread's commands or HAL reads. The device thread's
     /// own ends of a take ([`request_end`](Self::request_end)) use the same exchange: whoever wins, the epoch goes even
@@ -383,19 +383,19 @@ impl CaptureShared {
         self.ctl.ack.load(Ordering::Acquire)
     }
 
-    /// B2: whether the IOProc has acknowledged `epoch` **or a later one** (wrapping distance, so a stop followed at once
+    /// Whether the IOProc has acknowledged `epoch` **or a later one** (wrapping distance, so a stop followed at once
     /// by a start, acknowledged only as the start, still completes).
     pub fn acked_at_least(&self, epoch: u32) -> bool {
         (self.acked().wrapping_sub(epoch) as i32) >= 0
     }
 
-    /// S9: `mSampleTime` of take `epoch`'s first block (captured or dropped), while its slot still holds that take
+    /// `mSampleTime` of take `epoch`'s first block (captured or dropped), while its slot still holds that take
     /// (the next take of the same parity, two takes later, reuses it). Read it once the take's stop was acknowledged.
     pub fn take_head(&self, epoch: u32) -> Option<u64> {
         unpack_bound(self.take_head[slot(epoch)].load(Ordering::Relaxed), epoch)
     }
 
-    /// S9: the end (`mSampleTime + frames`) of take `epoch`'s latest block (captured or dropped), as [`take_head`].
+    /// The end (`mSampleTime + frames`) of take `epoch`'s latest block (captured or dropped), as [`take_head`].
     ///
     /// [`take_head`]: Self::take_head
     pub fn take_end(&self, epoch: u32) -> Option<u64> {
@@ -455,7 +455,7 @@ impl CaptureProducer {
         self.stamps.has_room()
     }
 
-    /// Reserve one block of `frames` frames, **only if both rings have room** (R3); `None` otherwise, with nothing
+    /// Reserve one block of `frames` frames, **only if both rings have room**; `None` otherwise, with nothing
     /// written (the caller drops the block whole and counts it). Never blocks, never allocates.
     #[inline]
     pub fn begin(&mut self, frames: u32) -> Option<BlockWriter<'_>> {
@@ -481,7 +481,7 @@ impl CaptureProducer {
         })
     }
 
-    /// **A mutant for T3** (`--cfg mutant_capture_frames_without_stamp`): the block's frames are published
+    /// **A mutant** (`--cfg mutant_capture_frames_without_stamp`): the block's frames are published
     /// when the frame ring has room even though the stamp ring has none, so frames arrive with no stamp. Never in a
     /// normal build.
     #[cfg(mutant_capture_frames_without_stamp)]
@@ -528,14 +528,14 @@ impl BlockCycle<'_> {
         self.p.begin(frames)
     }
 
-    /// The T3 mutant's reservation (see [`CaptureProducer::begin_frames_first_mutant`]).
+    /// The mutant's reservation (see [`CaptureProducer::begin_frames_first_mutant`]).
     #[cfg(mutant_capture_frames_without_stamp)]
     #[doc(hidden)]
     pub fn begin_frames_first_mutant(&mut self, frames: u32) -> Option<BlockWriter<'_>> {
         self.p.begin_frames_first_mutant(frames)
     }
 
-    /// S9: record the take's bounds for this block (call only while capturing): `head` on the take's first block,
+    /// Record the take's bounds for this block (call only while capturing): `head` on the take's first block,
     /// `end` = this block's `mSampleTime + frames`. Relaxed: the cycle's ack publishes them.
     #[inline]
     pub fn note_bounds(&self, head: Option<u64>, end: u64) {
@@ -746,7 +746,7 @@ mod tests {
             p.begin(1).unwrap().commit(stamp(1, i));
         }
         assert!(!p.stamp_room());
-        assert!(p.begin(1).is_none(), "both rings or neither (R3)");
+        assert!(p.begin(1).is_none(), "both rings or neither");
         assert_eq!(sh.fill_frames(), 2, "the refused block published nothing");
         assert_eq!(c.available(), 2);
         c.pop_stamp().unwrap();
@@ -795,7 +795,7 @@ mod tests {
         assert!(!sh.acked_at_least(2));
     }
 
-    /// B2: a stop followed by a start before the next block is acknowledged only as the start; the stop completes.
+    /// A stop followed by a start before the next block is acknowledged only as the start; the stop completes.
     #[test]
     fn a_stop_then_a_start_before_the_next_block_still_completes_the_stop() {
         let (mut p, _c, sh) = capture_rings(8, 1, 4).unwrap();

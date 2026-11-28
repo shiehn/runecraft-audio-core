@@ -6,7 +6,7 @@
 //! `fmul`->`fadd` chain on P-cores and nothing on fused or vector code).
 //!
 //! [`FzScope::enter`] reads FPCR (`mrs`), sets FZ (`msr`) and restores the saved value on drop, because CoreAudio code
-//! runs after the IOProc on the same thread. A fresh `std::thread` starts at FPCR = 0 (V2), so a render worker enters
+//! runs after the IOProc on the same thread. A fresh `std::thread` starts at FPCR = 0, so a render worker enters
 //! the scope per block like the callback. [`FzScope::debug_assert_mode`] checks at entry that `fpcr & MASK == FZ`:
 //! round-to-nearest, and FEAT_AFP's AH (bit 1) and FIZ (bit 0) clear. On the M4 (FEAT_AFP = 1) AH changes what FZ does
 //! (with AH set, FZ no longer flushes inputs), so the assert is not decorative.
@@ -29,8 +29,8 @@
 //! changing bits outside its trap, rounding and FZ mask undefined). FPCR is per thread (the kernel saves it in
 //! `__darwin_arm_neon_state64`), so the write affects only the calling thread, and the guard is `!Send` so the restore
 //! runs on the thread that entered. The asm is neither `nomem` nor `pure`, so the compiler orders it against memory
-//! accesses. It can still move pure register float arithmetic across the write (the Rust/LLVM FP-environment caveat of
-//! D8), so callers wrap an opaque call, the block's work (see [`with_fz`]), never inline float code.
+//! accesses. It can still move pure register float arithmetic across the write (the Rust/LLVM FP-environment
+//! caveat), so callers wrap an opaque call, the block's work (see [`with_fz`]), never inline float code.
 
 use std::marker::PhantomData;
 
@@ -194,7 +194,7 @@ impl Drop for FzScope {
     }
 }
 
-/// Runs `f` inside an [`FzScope`] behind an opaque (never inlined) call, the form D8 asks for: the compiler cannot
+/// Runs `f` inside an [`FzScope`] behind an opaque (never inlined) call, the form the caveat above asks for: the compiler cannot
 /// move `f`'s float arithmetic across the FPCR writes.
 #[inline(never)]
 pub fn with_fz<R>(f: impl FnOnce() -> R) -> R {
@@ -209,7 +209,7 @@ fn opaque_call<R>(f: impl FnOnce() -> R) -> R {
 
 /// `10^x` in f32 as libm's `__exp10f` computes it: clang rewrites a C++ `std::pow (10.0f, x)` into a call of
 /// `__exp10f`, which can differ from `powf(10, x)` in the last bit. The built-ins call this so
-/// the fader law is bit-comparable for the null test (T8). Pure: no state, no allocation, no syscall.
+/// the fader law is bit-comparable for a null test. Pure: no state, no allocation, no syscall.
 #[inline]
 pub fn exp10f(x: f32) -> f32 {
     #[cfg(target_os = "macos")]
@@ -252,13 +252,16 @@ pub type DenormalScope = FzScope;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(any(target_arch = "aarch64", all(windows, target_arch = "x86_64")))]
     use std::hint::black_box;
 
+    #[cfg(any(target_arch = "aarch64", all(windows, target_arch = "x86_64")))]
     #[inline(never)]
     fn half_min_positive() -> f32 {
         black_box(black_box(f32::MIN_POSITIVE) / black_box(2.0f32))
     }
 
+    #[cfg(any(target_arch = "aarch64", all(windows, target_arch = "x86_64")))]
     #[inline(never)]
     fn subnormal_input_times_big() -> f32 {
         // 0x1000 is subnormal; times 2^24 the exact result 0x07000000 is normal, so only an input flush gives 0.
@@ -360,7 +363,7 @@ mod tests {
         assert_eq!(
             child & MASK,
             0,
-            "FPCR is not inherited (V2), so workers enter the scope themselves"
+            "FPCR is not inherited by a new thread, so workers enter the scope themselves"
         );
     }
 

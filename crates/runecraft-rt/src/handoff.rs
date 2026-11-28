@@ -22,7 +22,7 @@
 //!   pointer) and the callback does not dereference, unless the same address was republished, in which case it is the
 //!   live parcel. A plain `load` instead of the pin is the store-buffering shape (control: write slot, read epoch;
 //!   callback: write epoch, read slot) that Acquire/Release does not exclude; the loom model of it fails.
-//! - *Bound.* Control keeps retracted headers on a drop list of fixed capacity (64 in the graph, D3 "drop-list bound").
+//! - *Bound.* Control keeps retracted headers on a drop list of fixed capacity (64 in the graph).
 //!   At the bound [`Publisher::settle`] refuses without touching the slot; the box in the mailbox stays adoptable.
 //!
 //! **Rings** ([`ring`]). Lamport single-producer single-consumer: the producer writes slot `tail % cap` then stores
@@ -30,8 +30,8 @@
 //! producer reads (Acquire) before reusing the slot. Each end is a unique `&mut` handle, so there is one producer and
 //! one consumer: neither [`Producer`] nor [`Consumer`] is `Clone` or `Sync` (a `PhantomData<Cell<()>>` marker; the
 //! `compile_fail` doc-tests on [`Producer`] pin it), so an end is moved to one thread and used there through `&mut`
-//! only. In the graph crate the parameter command ring's producer is a private field of `Control`, and `Control`'s one
-//! publication path (`Control::send`, through `publish_commands`) is its only user. Items left in the ring are
+//! only. In the graph crate the parameter command ring's producer is a private field of its control state, whose one
+//! publication path is its only user. Items left in the ring are
 //! dropped with the ring. A batch ([`Producer::push_all`])
 //! writes slots `tail .. tail + n`, all outside `[head, tail)`, then stores `tail + n` once (Release): the consumer's
 //! Acquire load of `tail` returns the old value or the new one, so it sees none of the batch or all of it, and reads
@@ -148,7 +148,7 @@ pub enum Settled<H, P> {
     Retracted(H, P),
 }
 
-/// [`Publisher::settle`] refused: the drop list is at its bound (`dropListFull`).
+/// [`Publisher::settle`] refused: the drop list is at its bound.
 #[derive(Debug, PartialEq, Eq)]
 pub struct DropListFull;
 
@@ -196,7 +196,7 @@ impl<H: Send + Sync + Clone, P: Send> Publisher<H, P> {
         false
     }
 
-    /// D3 step 2: `swap(null)`. Tells exactly whether the last published parcel was adopted.
+    /// `swap(null)`. Tells exactly whether the last published parcel was adopted.
     pub fn settle(&mut self) -> Result<Settled<H, P>, DropListFull> {
         if !self.outstanding {
             return Ok(Settled::Adopted);
@@ -223,7 +223,7 @@ impl<H: Send + Sync + Clone, P: Send> Publisher<H, P> {
         Ok(Settled::Retracted(header, payload))
     }
 
-    /// D3 step 5: stores a new parcel. Panics if the previous one was not settled (a control-side bug: the diff of
+    /// Stores a new parcel. Panics if the previous one was not settled (a control-side bug: the diff of
     /// step 3 needs to know which generation is current).
     pub fn publish(&mut self, header: H, payload: P) {
         assert!(
@@ -258,8 +258,8 @@ impl<H: Send + Sync + Clone, P: Send> Publisher<H, P> {
         self.drop_list.len()
     }
 
-    /// Frees every retracted header now. Only for control while it owns the callback context (D5: there is no epoch to
-    /// wait for once the callback cannot run, "the epoch drop list is emptied at reclaim"). The caller proves that by
+    /// Frees every retracted header now. Only for control while it owns the callback context (there is no epoch to
+    /// wait for once the callback cannot run: the epoch drop list is emptied at reclaim). The caller proves that by
     /// holding the [`ControlGuard`] of the context that holds this mailbox's [`Taker`].
     pub fn clear_drop_list<T>(&mut self, _proof: &ControlGuard<T>) {
         for (_, p) in self.drop_list.drain(..) {
@@ -271,7 +271,7 @@ impl<H: Send + Sync + Clone, P: Send> Publisher<H, P> {
 
 impl<H, P> Drop for Publisher<H, P> {
     fn drop(&mut self) {
-        // Publisher drop is control's teardown, after the callback context is gone (D5: the context is freed only
+        // Publisher drop is control's teardown, after the callback context is gone (the context is freed only
         // after AudioDeviceDestroyIOProcID); the slot is ours again.
         let p = self.shared.slot.swap(ptr::null_mut(), Ordering::AcqRel);
         if !p.is_null() {
@@ -291,7 +291,7 @@ pub struct Taker<H, P> {
 }
 
 impl<H: Send + Sync, P: Send> Taker<H, P> {
-    /// D3 callback step 1: the parcel in the mailbox, pinned for this cycle, or None (empty, or control just replaced
+    /// Callback step 1: the parcel in the mailbox, pinned for this cycle, or None (empty, or control just replaced
     /// it: try again next block).
     #[inline]
     pub fn peek(&mut self) -> Option<Peek<'_, H, P>> {
@@ -334,7 +334,7 @@ impl<H: Send + Sync, P: Send> Taker<H, P> {
         })
     }
 
-    /// D3 callback step 4: `epoch += 1` (Release), at the end of every cycle.
+    /// Callback step 4: `epoch += 1` (Release), at the end of every cycle.
     #[inline]
     pub fn end_cycle(&mut self) {
         self.shared.epoch.fetch_add(1, Ordering::Release);
@@ -355,7 +355,7 @@ impl<H, P> Peek<'_, H, P> {
         &self.parcel.header
     }
 
-    /// D3 callback step 2: `compare_exchange(p, null)`. Some means the callback owns the parcel; None means control
+    /// Callback step 2: `compare_exchange(p, null)`. Some means the callback owns the parcel; None means control
     /// replaced it (try again next block).
     #[inline]
     pub fn take(self) -> Option<Taken<H, P>> {
@@ -416,7 +416,7 @@ impl<H, P> Taken<H, P> {
         (header, payload)
     }
 
-    /// Wraps a parcel control builds and adopts itself while it owns the callback context (D5, an ASAP swap while
+    /// Wraps a parcel control builds and adopts itself while it owns the callback context (an ASAP swap while
     /// stopped), so the context's "current" is always a `Taken`.
     pub fn adopt_directly(header: H, payload: P) -> Taken<H, P> {
         Taken {
@@ -595,8 +595,8 @@ impl<T: Send> Producer<T> {
     ///
     /// **The caller bounds the batch by the ring** (`vs.len() <= capacity`, a `debug_assert`): a larger batch could
     /// never be one publication, so a caller that retried it would wait for room that never comes. It is still
-    /// refused (false, nothing written) in a release build. The graph crate's `Control::send` sends a batch over the ring
-    /// straight to D4's full-ring path, and bounds its own handoff batches far lower (`owners::MAX_FLUSH_SLOTS`).
+    /// refused (false, nothing written) in a release build. The graph crate's control sends a batch over the ring
+    /// straight to its full-ring path, and bounds its own handoff batches far lower.
     #[inline]
     pub fn push_all(&mut self, vs: &[T]) -> bool
     where
@@ -762,7 +762,7 @@ impl<T: Send> Drop for Drain<'_, T> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The D5 owner word
+// The owner word
 // ---------------------------------------------------------------------------------------------------------------------
 
 const IDLE: u8 = 0;
@@ -780,7 +780,7 @@ pub enum Owner {
     Control,
 }
 
-/// The callback context behind the D5 owner word.
+/// The callback context behind the owner word.
 pub struct Exclusive<T> {
     owner: AtomicU8,
     late: AtomicU64,
@@ -838,7 +838,7 @@ impl<T: Send> Exclusive<T> {
             .map(|_| ControlGuard { ex: this.clone() })
     }
 
-    /// Late IOProc calls seen so far (`lateIoProc`, a 0004 counter).
+    /// Late IOProc calls seen so far (a device-thread counter).
     pub fn late_calls(&self) -> u64 {
         self.late.load(Ordering::Relaxed)
     }
@@ -954,10 +954,10 @@ impl<T> Drop for ControlGuard<T> {
 // - *(plan-addressed rings)* A ring made by [`stream_ring_at`] is addressed in plan positions: its
 //   stream frame `f` is plan position `f` in every epoch, and the consumer may move `read` backward or forward with
 //   [`StreamConsumer::seek`], which stores `read` and then `epoch (tag, frame)` (both Release) with a new tag. One
-//   writer (A1): only the consumer handle stores `epoch`; it lives in the callback's context and passes to control only
-//   through [`Exclusive`]'s Acquire/Release owner word. **One seek in flight** (A4, decision (i)): `seek` issues a new
+//   writer: only the consumer handle stores `epoch`; it lives in the callback's context and passes to control only
+//   through [`Exclusive`]'s Acquire/Release owner word. **One seek in flight:** `seek` issues a new
 //   tag only once the producer's `start` carries the current one (it has followed), so at most two tags are live and a
-//   16-bit tag never collides with a live run. **The lap bound** (A4, decision (ii)): a window admits frames only while
+//   16-bit tag never collides with a live run. **The lap bound:** a window admits frames only while
 //   `write - read <= cap`, so even a colliding tag (a stale run at another lap of the ring, which only the test seam
 //   [`StreamConsumer::seek_forced_for_tests`] can make) reads nothing but slots that hold their own frames. A slot
 //   holds frame `f` only for `f` in `[write - cap, write)` of its run: the run reuses slot `f % cap`.
@@ -1076,7 +1076,7 @@ unsafe impl Send for StreamRing {}
 unsafe impl Sync for StreamRing {}
 
 /// A new ring of `frames` frames × `channels` planar channels (both at least 1; frames at most 2^47), zero-filled and
-/// wired if `mlock` allows (else usable unwired: see [`StreamRing::is_wired`]). Control calls it (D2: control
+/// wired if `mlock` allows (else usable unwired: see [`StreamRing::is_wired`]). Control calls it (control
 /// allocates and wires a ring), never the callback.
 pub fn stream_ring(
     frames: usize,
@@ -1210,7 +1210,7 @@ impl StreamRing {
         frame_of(w).saturating_sub(r)
     }
 
-    /// D4's kill: no frame at or past `frame` (stream time) plays; the consumer fades out before it. Only ever moves
+    /// The kill: no frame at or past `frame` (stream time) plays; the consumer fades out before it. Only ever moves
     /// earlier. Any holder (the producer on a bad chunk or a read error, control on the background verifier).
     pub fn kill(&self, frame: u64) {
         self.kill.fetch_min(frame.min(NO_FRAME), Ordering::AcqRel);
@@ -1222,7 +1222,7 @@ impl StreamRing {
         (k != NO_FRAME).then_some(k)
     }
 
-    /// Epochs in which the consumer began playing before any frame was there (`streamLateStarts`, control's word).
+    /// Epochs in which the consumer began playing before any frame was there (control's word).
     pub fn late_starts(&self) -> u64 {
         self.late_starts.load(Ordering::Relaxed)
     }
@@ -1333,14 +1333,14 @@ impl StreamConsumer {
         }
     }
 
-    /// Consume `n` frames (always, whether they were there or not: the stream keeps time, D2).
+    /// Consume `n` frames (always, whether they were there or not: the stream keeps time).
     #[inline]
     pub fn advance(&mut self, n: u64) {
         self.read = (self.read + n).min(NO_FRAME - 1);
         self.ring.read.store(self.read, Ordering::Release);
     }
 
-    /// Switch to epoch `tag` at the current read position (a relocation or a re-prime, D2 / C4): every frame of the
+    /// Switch to epoch `tag` at the current read position (a relocation or a re-prime): every frame of the
     /// previous epoch counts as absent from now on.
     #[inline]
     pub fn relocate(&mut self, tag: u16) {
@@ -1460,7 +1460,7 @@ impl StreamProducer {
     }
 
     /// Restart the run at `frame` (stream time), at or past the current write position: used when the consumer ran
-    /// past the producer (D2: the producer skips ahead). Frames before it count as absent.
+    /// past the producer (the producer skips ahead). Frames before it count as absent.
     pub fn skip_to(&mut self, frame: u64) {
         if frame > self.write {
             self.begin_run(frame);

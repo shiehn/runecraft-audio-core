@@ -1,5 +1,5 @@
 //! `RtArena`'s unit tests: each makes its own arena (leaked: handles name a `&'static RtArena`), so its accounting is
-//! exact while other tests run in parallel. The realtime-drop and unwind tests (B2) are their own binary,
+//! exact while other tests run in parallel. The realtime-drop and unwind tests are their own binary,
 //! `tests/arena_unwind.rs`; the 0-memlock fallback is `tests/arena_unwired.rs`.
 
 use super::*;
@@ -517,7 +517,7 @@ fn values_are_dropped_once_and_the_shared_slice_frees_with_its_last_owner() {
 fn a_panic_while_filling_drops_the_prefix_and_returns_the_block() {
     let a = arena();
     DROPS.with(|d| d.set(0));
-    // crash_log: a unit test catching its own deliberate panic (no production site).
+    // A crash-log unit test catching its own deliberate panic (no production site).
     let r = std::panic::catch_unwind(|| {
         ArenaSlice::from_fn(at(a), 8, |i| {
             if i == 5 {
@@ -528,7 +528,7 @@ fn a_panic_while_filling_drops_the_prefix_and_returns_the_block() {
     });
     assert!(r.is_err());
     assert_eq!(DROPS.with(|d| d.get()), 5);
-    // crash_log: a unit test catching its own deliberate panic (no production site).
+    // A crash-log unit test catching its own deliberate panic (no production site).
     let r = std::panic::catch_unwind(|| {
         ArenaArc::<[Counted]>::from_fn(at(a), 8, |i| {
             if i == 3 {

@@ -1,6 +1,6 @@
 //! The plugin-host child bridge's FFI surface: the unlinked shm regions and the child page, the
 //! doorbell (`os_sync_wake_by_address_all`), the supervisor's and the child's waits, the time-constraint policy of a
-//! chain thread, and the mach channel of D8 (route B's registered port, route A's bootstrap name, port messages).
+//! chain thread, and the mach channel (route B's registered port, route A's bootstrap name, port messages).
 //! The spawn itself, with its registration window, is [`crate::process::spawn_stdio_only`].
 //!
 //! # SAFETY contract of this module
@@ -95,7 +95,7 @@ fn map_fd(fd: BorrowedFd<'_>, len: usize) -> io::Result<NonNull<u8>> {
 }
 
 impl Mapping {
-    /// D2 creation: `shm_open("/rc-cb-<pid>-<n>", O_CREAT | O_EXCL | O_RDWR, 0600)`, `shm_unlink` at once, one
+    /// Creation: `shm_open("/rc-cb-<pid>-<n>", O_CREAT | O_EXCL | O_RDWR, 0600)`, `shm_unlink` at once, one
     /// `ftruncate` to `len` (rounded up to [`PAGE`]), `mmap`. Returns the mapping (zero-filled) and the object that
     /// travels to the child: on unix the close-on-exec descriptor, given read-write, that rides
     /// `SCM_RIGHTS` exactly as before.
@@ -123,7 +123,7 @@ impl Mapping {
         let fd = loop {
             let n = NEXT_NAME.fetch_add(1, Ordering::Relaxed);
             let name = std::ffi::CString::new(format!("/rc-cb-{pid}-{n}")).expect("no NUL");
-            debug_assert!(name.as_bytes().len() <= 24, "PSHMNAMLEN headroom (D2)");
+            debug_assert!(name.as_bytes().len() <= 24, "PSHMNAMLEN headroom");
             // SAFETY: name is NUL-terminated and live; macOS's variadic shm_open takes the mode promoted to c_uint.
             #[cfg(target_os = "macos")]
             let raw = unsafe {
@@ -151,7 +151,7 @@ impl Mapping {
                 return Err(e);
             }
             // SAFETY: shm_open returned a fresh descriptor nothing else owns; the name is unlinked at once, so a crash
-            // on either side leaves nothing behind (D2).
+            // on either side leaves nothing behind.
             let fd = unsafe { OwnedFd::from_raw_fd(raw) };
             // SAFETY: name is NUL-terminated and live.
             unsafe { libc::shm_unlink(name.as_ptr()) };
@@ -211,7 +211,7 @@ impl Mapping {
         self.len
     }
 
-    /// *(the child's R3 rows 1 and 2)* Wire this process's view of the mapping in
+    /// Wire this process's view of the mapping in
     /// place (`mlock`), counted in `os::wired_range_bytes`. Idempotent: the bytes wired (page-rounded). A refusal
     /// leaves it unwired and usable, as `LockedRegion`'s. Control / message thread only (a syscall).
     pub fn wire(&self) -> Result<usize, runecraft_rt::os::LockError> {
@@ -324,13 +324,14 @@ mod os_sync {
     }
 }
 
+#[cfg(target_os = "macos")]
 #[inline]
 fn errno() -> i32 {
     io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
 
-/// The doorbell (D3): wake every waiter on `word` (one ring group's hub). `Ok` when it woke someone or there was no
-/// waiter (`ENOENT`); `Err(errno)` otherwise (the caller counts `bridgeDoorbellErrors`). No allocation, no panic.
+/// The doorbell: wake every waiter on `word` (one ring group's hub). `Ok` when it woke someone or there was no
+/// waiter (`ENOENT`); `Err(errno)` otherwise (the caller counts it). No allocation, no panic.
 #[inline]
 pub(crate) fn ring(word: &AtomicU64) -> Result<(), i32> {
     #[cfg(target_os = "macos")]
@@ -354,17 +355,57 @@ pub(crate) fn ring(word: &AtomicU64) -> Result<(), i32> {
     }
 }
 
-/// The waits and the single wake (D3, D7, D9): supervisor, render worker and child only, never the callback.
+/// The waits and the single wake: supervisor, render worker and child only, never the callback.
 pub mod sync {
     use super::*;
 
     /// How a wait ended.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[non_exhaustive]
     pub enum Waited {
-        /// Woken, or the word no longer held `expected` when the kernel compared it (the lost-wakeup guard).
+        /// Woken, or the word no longer held `expected` when the kernel compared it (the lost-wakeup guard). An
+        /// interrupted wait (`EINTR`) is one too: a spurious return, which the caller re-checks.
         Woken,
         /// The timeout passed with no wake.
         TimedOut,
+        /// The OS wait itself failed (an errno the wait call does not document as a wake or a timeout; on Windows a
+        /// `WAIT_FAILED`). The word may or may not have moved: the caller re-checks it, and must not wait again at
+        /// once in a loop (it would spin).
+        Failed(WaitError),
+    }
+
+    /// A wait that failed at the OS level: the errno of the wait call. `Copy` and allocation-free, as
+    /// [`WakeError`](super::WakeError).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct WaitError(pub(crate) i32);
+
+    impl WaitError {
+        /// The errno (on Windows, `GetLastError`'s code).
+        pub fn errno(self) -> i32 {
+            self.0
+        }
+    }
+
+    impl std::fmt::Display for WaitError {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "the doorbell's wait failed (errno {})", self.0)
+        }
+    }
+
+    impl std::error::Error for WaitError {}
+
+    /// A wait call's failure, read from errno: an interruption is a (spurious) wake, the timeout is a timeout, any
+    /// other errno is [`Waited::Failed`]. No allocation (errno is a thread-local read).
+    #[cfg(target_os = "macos")]
+    #[inline]
+    fn failed_wait(timed: bool) -> Waited {
+        match errno() {
+            libc::EINTR => Waited::Woken,
+            libc::ETIMEDOUT if timed => Waited::TimedOut,
+            // The mutation check (never in a normal build): a failed wait reads as a wake.
+            _ if cfg!(mutant_wait_failed_ignored) => Waited::Woken,
+            e => Waited::Failed(WaitError(e)),
+        }
     }
 
     /// Wake one waiter on `word` (a parked chain's `seq`, a render set's `seq` or `ack`).
@@ -393,17 +434,7 @@ pub mod sync {
     pub(crate) fn wait(word: &AtomicU64, expected: u64) -> Waited {
         #[cfg(target_os = "macos")]
         {
-            // SAFETY: word is a live, 8-aligned u64 (the borrow) for the whole call; size and flag match the wakers'.
-            let rc = unsafe {
-                os_sync::os_sync_wait_on_address(
-                    word.as_ptr().cast(),
-                    expected,
-                    8,
-                    os_sync::WAIT_SHARED,
-                )
-            };
-            let _ = rc;
-            Waited::Woken
+            wait_flags(word, expected, os_sync::WAIT_SHARED)
         }
         #[cfg(target_os = "linux")]
         {
@@ -412,6 +443,27 @@ pub mod sync {
             }
             Waited::Woken
         }
+    }
+
+    /// [`wait`]'s body with its flags: the shared flag in every caller; the unit test's seam passes an invalid one to
+    /// make the OS call fail.
+    #[cfg(target_os = "macos")]
+    fn wait_flags(word: &AtomicU64, expected: u64, flags: u32) -> Waited {
+        // SAFETY: word is a live, 8-aligned u64 (the borrow) for the whole call; size and flag match the wakers'
+        // (an invalid flag is refused by the call with EINVAL, nothing else).
+        let rc =
+            unsafe { os_sync::os_sync_wait_on_address(word.as_ptr().cast(), expected, 8, flags) };
+        if rc >= 0 {
+            Waited::Woken
+        } else {
+            failed_wait(false)
+        }
+    }
+
+    /// The seam of the failed-wait test: [`wait`] with any flags.
+    #[cfg(all(test, target_os = "macos"))]
+    pub(crate) fn wait_with_flags_for_tests(word: &AtomicU64, expected: u64, flags: u32) -> Waited {
+        wait_flags(word, expected, flags)
     }
 
     /// As [`wait`], at most `timeout` (rounded up to 1 µs).
@@ -430,10 +482,10 @@ pub mod sync {
                     ns,
                 )
             };
-            if rc < 0 && errno() == libc::ETIMEDOUT {
-                Waited::TimedOut
-            } else {
+            if rc >= 0 {
                 Waited::Woken
+            } else {
+                failed_wait(true)
             }
         }
         #[cfg(target_os = "linux")]
@@ -484,6 +536,11 @@ mod os_bell {
     /// One FanOut waiter's own half: nothing on unix (every waiter waits on the shared word).
     #[derive(Debug, Default)]
     pub(super) struct WaiterBell;
+
+    /// A [`super::HubSet`]'s OS half: nothing on unix (each group's hub is its shared word); on Windows
+    /// (`bridge/windows.rs`, the Windows port's) the section holding the groups' FanOut registration masks.
+    #[derive(Debug, Default)]
+    pub(super) struct HubSetOs;
 }
 
 /// The owned doorbell of one shared word: its kind and its OS half. Not `Copy`, not
@@ -600,6 +657,107 @@ impl Doorbell {
     }
 }
 
+/// The most ring groups a [`HubSet`] holds (its Windows section carries one u64 FanOut mask per group).
+const HUB_SET_MAX_GROUPS: u8 = 64;
+
+/// The FanOut doorbells of a child page's ring groups, as one set: the host application's side creates it, the child
+/// opens it from the objects that travel with its page.
+///
+/// - **unix:** no object. [`HubSet::create`] returns none, so the page's frame carries exactly what it carried before;
+///   [`HubSet::doorbell`] is a plain [`DoorbellKind::FanOut`] doorbell, the kernel comparing each group's hub word
+///   itself.
+/// - **Windows** (the Windows port's body): one section, `[u32 magic "RHUB", u16 version 1, u16 groups]` then one
+///   u64 registration mask per group (8 + 8 x groups bytes, page-rounded), which each group's doorbell and its
+///   endpoints share.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct HubSet {
+    groups: u8,
+    #[allow(dead_code)] // the Windows body's
+    os: os_bell::HubSetOs,
+}
+
+fn hub_set_groups(groups: u8) -> io::Result<()> {
+    if groups == 0 || groups > HUB_SET_MAX_GROUPS {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("a hub set holds 1..={HUB_SET_MAX_GROUPS} ring groups, not {groups}"),
+        ));
+    }
+    Ok(())
+}
+
+impl HubSet {
+    /// The host application's side: a hub set of `groups` ring groups (1..=64) and the objects the child needs to open
+    /// it (none on unix). `InvalidInput` for 0 or more than 64 groups; an OS failure is its error.
+    pub fn create(groups: u8) -> io::Result<(HubSet, Vec<crate::channel::Transferable>)> {
+        hub_set_groups(groups)?;
+        Ok((
+            HubSet {
+                groups,
+                os: os_bell::HubSetOs,
+            },
+            Vec::new(),
+        ))
+    }
+
+    /// The child's side: the hub set of `groups` ring groups, taking its objects from the front of `objs` (none on
+    /// unix). `InvalidInput` for 0 or more than 64 groups; on Windows a missing, short or mismatched section is
+    /// `InvalidData`, naming what differs.
+    pub fn from_transferables(
+        groups: u8,
+        objs: &mut Vec<crate::channel::Transferable>,
+    ) -> io::Result<HubSet> {
+        let _ = objs;
+        hub_set_groups(groups)?;
+        Ok(HubSet {
+            groups,
+            os: os_bell::HubSetOs,
+        })
+    }
+
+    /// Its ring groups.
+    #[inline]
+    pub fn groups(&self) -> u8 {
+        self.groups
+    }
+
+    /// Group `group`'s FanOut doorbell (bound to its mask on Windows). A group outside the set is `InvalidInput`.
+    pub fn doorbell(&self, group: u8) -> io::Result<Doorbell> {
+        // The mutation check (never in a normal build): every group is accepted.
+        // `a_hub_set_is_no_object_on_unix_and_bounds_its_groups` must fail.
+        if group >= self.groups && !cfg!(mutant_hub_set_group_unbounded) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "a group outside the hub set ({group}; it holds {})",
+                    self.groups
+                ),
+            ));
+        }
+        Doorbell::create(DoorbellKind::FanOut)
+    }
+}
+
+impl Doorbell {
+    /// The child's side of [`Doorbell::endpoint`]: waiter `slot`'s endpoint on this FanOut doorbell, taking its event
+    /// from the front of `objs` on Windows (none on unix, where it is [`FanOutEndpoint::from_transferables`]). Not a
+    /// FanOut doorbell: `InvalidInput`; a slot past [`FAN_SLOTS`]: `InvalidData` ([`TooManyWaiters`]).
+    pub fn receive_endpoint(
+        &self,
+        slot: u8,
+        objs: &mut Vec<crate::channel::Transferable>,
+    ) -> io::Result<FanOutEndpoint> {
+        if self.kind != DoorbellKind::FanOut {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "a waiter endpoint needs a FanOut doorbell",
+            ));
+        }
+        FanOutEndpoint::from_transferables(slot, objs)
+    }
+}
+
 /// The borrowed handle of a [`Doorbell`] on its word: `Copy`, what the callback and the wakers hold.
 /// On unix it is the word and the kind, the 16 bytes today's handle had. [`Waker::ring`] is the one store and the one
 /// wake the callback makes (no allocation, no lock, one syscall); [`Waker::wait`] is for the supervisor, the render
@@ -713,7 +871,7 @@ pub struct FanOutEndpoint {
 }
 
 impl FanOutEndpoint {
-    /// The waiter's endpoint in the process that received it: its slot (`chain.load`'s `fanSlot` on Windows; unix
+    /// The waiter's endpoint in the process that received it: its slot (the one the chain load names on Windows; unix
     /// sends none and passes 0) and its objects (none on unix).
     pub fn from_transferables(
         slot: u8,
@@ -775,7 +933,7 @@ pub use runecraft_rt::clock::{host_ticks, ns_to_ticks, ticks_to_ns};
 pub use runecraft_rt::os::set_time_constraint;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The mach channel (D8)
+// The mach channel
 // ---------------------------------------------------------------------------------------------------------------------
 
 #[cfg(target_os = "macos")]
@@ -883,6 +1041,7 @@ mod mach {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn kr_err(what: &str, kr: i32) -> io::Error {
     io::Error::other(format!("{what}: kern_return {kr:#x}"))
 }
@@ -890,12 +1049,14 @@ fn kr_err(what: &str, kr: i32) -> io::Error {
 /// A receive right this task owns (the supervisor's channel port, the child's own port).
 #[derive(Debug)]
 pub struct MachReceive {
+    #[cfg(target_os = "macos")]
     name: u32,
 }
 
 /// One user reference of a send right.
 #[derive(Debug)]
 pub struct MachSend {
+    #[cfg(target_os = "macos")]
     name: u32,
 }
 
@@ -949,7 +1110,7 @@ impl MachReceive {
         Ok(MachSend { name: self.name })
     }
 
-    /// Route A (D8): check in a one-shot bootstrap name; the receive right is ours and the name dies with it.
+    /// Route A: check in a one-shot bootstrap name; the receive right is ours and the name dies with it.
     pub fn check_in(service: &str) -> io::Result<MachReceive> {
         let c = std::ffi::CString::new(service).map_err(|_| io::Error::other("NUL in name"))?;
         let mut name = mach::NULL;
@@ -1081,7 +1242,7 @@ impl MachSend {
     }
 }
 
-/// Route B, the child (D8): take the send right the supervisor registered around the spawn (slot 0), then clear this
+/// Route B, the child: take the send right the supervisor registered around the spawn (slot 0), then clear this
 /// task's registered ports so nothing the child spawns inherits it. `None` when slot 0 is empty.
 #[cfg(target_os = "macos")]
 pub fn take_registered_port() -> Option<MachSend> {
@@ -1249,6 +1410,86 @@ mod tests {
         assert_eq!(sync::wait(&w, 0), sync::Waited::Woken);
         assert_eq!(
             sync::wait_timeout(&w, 1, Duration::from_millis(5)),
+            sync::Waited::TimedOut
+        );
+    }
+
+    /// A hub set on unix: no object to send or take, a FanOut doorbell per group inside it, `InvalidInput` for a group
+    /// outside it and for 0 or more than 64 groups; its doorbells' endpoints are today's. `--cfg
+    /// mutant_hub_set_group_unbounded` (every group accepted) must fail this.
+    #[test]
+    fn a_hub_set_is_no_object_on_unix_and_bounds_its_groups() {
+        let (set, objs) = HubSet::create(4).unwrap();
+        assert!(
+            objs.is_empty(),
+            "no object on unix: the page's frame is unchanged"
+        );
+        assert_eq!(set.groups(), 4);
+        for g in 0..4 {
+            assert_eq!(set.doorbell(g).unwrap().kind(), DoorbellKind::FanOut);
+        }
+        let e = set.doorbell(4).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{e}");
+        assert!(e.to_string().contains("a group outside the hub set"), "{e}");
+        for bad in [0u8, 65, 255] {
+            let e = HubSet::create(bad).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{bad}: {e}");
+            let e = HubSet::from_transferables(bad, &mut Vec::new()).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{bad}: {e}");
+        }
+        assert_eq!(HubSet::create(64).unwrap().0.groups(), 64);
+        let child = HubSet::from_transferables(4, &mut Vec::new()).unwrap();
+        assert_eq!(child.groups(), 4);
+        // The child's endpoint is today's FanOutEndpoint: the same slot, the same refusals, the same wait.
+        let bell = child.doorbell(2).unwrap();
+        let ep = bell.receive_endpoint(3, &mut Vec::new()).unwrap();
+        let today = FanOutEndpoint::from_transferables(3, &mut Vec::new()).unwrap();
+        assert_eq!(ep.slot(), today.slot());
+        let e = bell
+            .receive_endpoint(FAN_SLOTS, &mut Vec::new())
+            .unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidData, "{e}");
+        assert_eq!(
+            e.kind(),
+            FanOutEndpoint::from_transferables(FAN_SLOTS, &mut Vec::new())
+                .unwrap_err()
+                .kind()
+        );
+        let one = Doorbell::create(DoorbellKind::One).unwrap();
+        let e = one.receive_endpoint(0, &mut Vec::new()).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{e}");
+        // A ring of the group's doorbell reaches its endpoint (the word moved: the wait returns at once).
+        let hub = AtomicU64::new(0);
+        set.doorbell(2).unwrap().waker(&hub).ring(1).unwrap();
+        assert_eq!(
+            ep.wait(
+                &hub,
+                0,
+                Some(std::time::Instant::now() + Duration::from_millis(50))
+            ),
+            sync::Waited::Woken
+        );
+    }
+
+    /// A wait the OS refuses is `Failed` with its errno, never a wake (the seam passes an invalid flag: EINVAL);
+    /// an interrupted or timed-out wait is not a failure. `--cfg mutant_wait_failed_ignored` (a failure read as a
+    /// wake) must fail this.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_wait_the_os_refuses_is_failed_with_its_errno() {
+        let w = AtomicU64::new(0);
+        match sync::wait_with_flags_for_tests(&w, 0, 0xffff_0000) {
+            sync::Waited::Failed(e) => {
+                assert_eq!(e.errno(), libc::EINVAL, "{e}");
+                assert_eq!(
+                    e.to_string(),
+                    format!("the doorbell's wait failed (errno {})", libc::EINVAL)
+                );
+            }
+            other => panic!("an OS-refused wait is Failed, got {other:?}"),
+        }
+        assert_eq!(
+            sync::wait_timeout(&w, 0, Duration::from_millis(2)),
             sync::Waited::TimedOut
         );
     }

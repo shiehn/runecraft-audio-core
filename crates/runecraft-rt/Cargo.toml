@@ -53,7 +53,7 @@ runecraft-rt = { path = ".", features = ["lab-death"] }
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)", "cfg(mutant_no_prefault)", "cfg(mutant_wired_range_kept)", "cfg(mutant_arena_free_inline)", "cfg(mutant_rt_lock_blocks)", "cfg(mutant_rt_lock_allocates)", "cfg(mutant_rt_lock_acquire_only)", "cfg(mutant_handover_relaxed)", "cfg(mutant_window_no_lap_bound)", "cfg(mutant_seek_unacked)", "cfg(mutant_capture_frames_without_stamp)", "cfg(mutant_role_always_granted)", "cfg(mutant_memlock_soft_ignored)"] }
 
-# The crate's running example (S4): `cargo run -p runecraft-rt --example meter_ring`; `test = true`, so `cargo test` runs it too.
+# The crate's running example: `cargo run -p runecraft-rt --example meter_ring`; `test = true`, so `cargo test` runs it too.
 [[example]]
 name = "meter_ring"
 test = true

@@ -494,8 +494,8 @@ pub unsafe fn faults_reading_raw(p: *const u8, len: usize) -> u64 {
 //   schedule plays).
 // - An empty region (`len` 0) maps nothing and uses an aligned dangling pointer, valid for zero-length slices only.
 // Use: the whole file is decoded into the region on the hash thread, then it is wired; the callback only ever reads
-// it through `&[f32]` (no fault, D2). `munlock` + `munmap` cost 17.8-28.9 + 10.8-11.9 ms per GiB (D2), so an audio
-// region is dropped on the load thread, never on control or the audio thread (D3). Control also maps,
+// it through `&[f32]` (no fault). `munlock` + `munmap` cost 17.8-28.9 + 10.8-11.9 ms per GiB, so an audio
+// region is dropped on the load thread, never on control or the audio thread. Control also maps,
 // locks and drops the graph's MiB-sized regions (an engine's schedule scratch, [`Wired`] tables; ~0.1 ms per 4 MiB),
 // and the stream rings are wired by their creator: never the audio thread.
 
@@ -738,7 +738,7 @@ impl LockedRegion {
         REGION_WIRED_BYTES.fetch_sub(self.mapped, Ordering::Relaxed);
     }
 
-    /// *(B2)* The first phase of an unlock that a concurrent re-want may cancel: the
+    /// The first phase of an unlock that a concurrent re-want may cancel: the
     /// flag goes from locked to unlocked (`SeqCst`, so a reader that then sees it locked had its own mark ordered
     /// before), with no syscall yet. True when this call cleared it. Then either [`LockedRegion::abort_unlock`] (the
     /// pages were never unlocked) or [`LockedRegion::finish_unlock`] (`munlock`).
@@ -834,7 +834,7 @@ impl std::fmt::Debug for LockedRegion {
     }
 }
 
-/// *(KI-42 S1)* A fixed-size table of `T` the audio callback writes (the state pool, the meter table, the
+/// A fixed-size table of `T` the audio callback writes (the state pool, the meter table, the
 /// `Deferred` table): its elements live in a [`LockedRegion`] that is wired (`mlock`) after every element is written,
 /// so no wait between open and the callback's first store into a slot (hours, for a pool slot no node has used yet) can
 /// let the kernel compress or swap a page of it. A refused `mlock` leaves it unwired but resident (every element was
@@ -974,7 +974,7 @@ impl<T: std::fmt::Debug> std::fmt::Debug for Wired<T> {
 static RANGE_WIRED_BYTES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// A range of this process's memory wired in place (`mlock`), page-rounded; `munlock` on drop. Counted in
-/// [`wired_range_bytes`] and so in [`LockedRegion::live_wired_bytes`] (and the host application's `coreWiredBytes`).
+/// [`wired_range_bytes`] and so in [`LockedRegion::live_wired_bytes`] (and the host application's wired-bytes gauge).
 #[derive(Debug)]
 pub struct WiredRange {
     start: usize,
@@ -1212,7 +1212,7 @@ pub fn set_memlock_soft_limit(bytes: u64) -> bool {
     }
 }
 
-/// *(S2)* The kernel's wire limits (macOS): `vm.user_wire_limit` (per process) and
+/// The kernel's wire limits (macOS): `vm.user_wire_limit` (per process) and
 /// `vm.global_user_wire_limit` (all user wiring), in bytes. None for a sysctl that fails, and on other targets.
 pub fn user_wire_limits() -> (Option<u64>, Option<u64>) {
     #[cfg(target_os = "macos")]
@@ -1393,7 +1393,7 @@ fn unlock_image_raw(seg: &ImageSegment) -> Result<(), i32> {
 /// on other targets).
 ///
 /// What it is for: a fault window (`minor_faults` before and after) measures the memory a site made resident, but it
-/// also counts the first execution of any code page the window runs for the first time in the process (residual R6:
+/// also counts the first execution of any code page the window runs for the first time in the process (a residual:
 /// file-backed text, never wired). Whether the window's loop code lands on a page something ran before is
 /// down to the link layout, so a window could fail on one feature set and pass on another (a prefault-sites test
 /// took 1 fault, at the first push, only in a workspace build, where another crate's
@@ -1604,8 +1604,15 @@ pub fn memlock_limit() -> Option<NofileLimit> {
     }
 }
 
+/// The resource argument's type of `getrlimit` / `setrlimit`: `c_int` on macOS (and musl), glibc's
+/// `__rlimit_resource_t` (`c_uint`) on Linux with glibc.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+type RlimitResource = libc::__rlimit_resource_t;
+#[cfg(all(unix, not(all(target_os = "linux", target_env = "gnu"))))]
+type RlimitResource = libc::c_int;
+
 #[cfg(unix)]
-fn rlimit(resource: libc::c_int) -> Option<NofileLimit> {
+fn rlimit(resource: RlimitResource) -> Option<NofileLimit> {
     // SAFETY: an all-zero rlimit is a valid out-parameter; the call takes a live rlimit and keeps no pointer.
     unsafe {
         let mut lim: libc::rlimit = std::mem::zeroed();
@@ -1693,7 +1700,7 @@ pub fn raise_memlock_soft_limit() -> Option<NofileRaise> {
 }
 
 #[cfg(unix)]
-fn raise_soft_limit(resource: libc::c_int, ceiling: u64) -> Option<NofileRaise> {
+fn raise_soft_limit(resource: RlimitResource, ceiling: u64) -> Option<NofileRaise> {
     let before = rlimit(resource)?;
     let target = before.hard.min(ceiling);
     let mut refused = None;
@@ -1744,7 +1751,7 @@ pub fn set_thread_qos_user_initiated() -> bool {
 }
 
 /// Put the calling thread in QoS class user-interactive (macOS; for a stream thread, which fills the
-/// stream rings). A scheduling hint, never a realtime class: a starved stream thread shows as `streamUnderruns`, never
+/// stream rings). A scheduling hint, never a realtime class: a starved stream thread shows as stream underruns, never
 /// as an xrun. False when refused, and always on other targets.
 pub fn set_thread_qos_user_interactive() -> bool {
     #[cfg(target_os = "macos")]
@@ -1848,7 +1855,7 @@ pub fn thread_qos_class() -> Option<QosClass> {
     }
 }
 
-/// Put the calling thread under the Mach time-constraint policy (D8: period = the block, computation ≈ ½ period,
+/// Put the calling thread under the Mach time-constraint policy (period = the block, computation ≈ ½ period,
 /// constraint = period). False when the kernel refuses it, and always on other targets (Windows' deadline, MMCSS, must
 /// be reverted: [`promote_current`]).
 pub fn set_time_constraint(period: Duration, computation: Duration, constraint: Duration) -> bool {

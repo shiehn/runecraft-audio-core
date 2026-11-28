@@ -21,9 +21,6 @@ fn a_refused_wire_is_an_error_and_counts_nothing() {
     );
     assert!(os::wire_stack_top(64 * 1024).is_err());
     assert!(os::raise_memlock_soft_limit().is_some_and(|r| r.refused.is_none()));
-    assert_eq!(
-        m.wire().unwrap(),
-        2 * page,
-        "wired once the limit is raised"
-    );
+    // The mapping's own length: the platform's page (4 KiB on Windows and Linux) need not be the mapping's granule.
+    assert_eq!(m.wire().unwrap(), m.len(), "wired once the limit is raised");
 }

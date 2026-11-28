@@ -1,7 +1,7 @@
-//! step 0's measurements (S4), `#[ignore]`d: run by hand in the lab env, never in a gate.
+//! The arena's measurements, `#[ignore]`d: run by hand in the lab env, never in a gate.
 //! - `memlock_and_wire_limits`: `RLIMIT_MEMLOCK`, `vm.user_wire_limit`, `vm.global_user_wire_limit`, RAM and the
 //!   arena's default soft cap, as this process reads them (it inherits the shell's limits, as the lab engine does; an
-//!   app-spawned core inherits launchd's and Electron's, which only the app can show).
+//!   app-spawned host inherits launchd's and Electron's, which only the app can show).
 //! - `main_image_mlock`: this test binary's own `__TEXT` / `__DATA_CONST` / `__DATA` (never a live host application's): whether
 //!   `mlock` returns 0 on each, and the VM map entries' share mode, wired count and dirtied pages before and after,
 //!   to see whether wiring the signed, read-only text keeps it shared and clean.
@@ -81,7 +81,7 @@ fn summary(tag: &str, v: &[os::VmRegionInfo]) {
 }
 
 #[test]
-#[ignore = "a measurement, run by hand (on this test binary, never a live core)"]
+#[ignore = "a measurement, run by hand (on this test binary, never a live host)"]
 fn main_image_mlock() {
     let segs = os::image_segments();
     assert!(!segs.is_empty(), "no image segments read");

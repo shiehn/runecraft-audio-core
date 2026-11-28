@@ -28,7 +28,7 @@ fn arena() -> &'static RtArena {
     a
 }
 
-/// The crash log's realtime branch (`crash_log::install_at`'s hook), without its signal handlers and file: on a
+/// The crash log's realtime branch (a host's crash-log hook), without its signal handlers and file: on a
 /// realtime thread, end the scope for the unwind and return; elsewhere the default hook.
 fn install_realtime_hook() {
     static ONCE: std::sync::Once = std::sync::Once::new();
@@ -44,7 +44,7 @@ fn install_realtime_hook() {
     });
 }
 
-/// A state cell like the graph's (`SamplerState`'s voices), arena-backed.
+/// A state cell like a sampler's voices, arena-backed.
 struct CellState {
     voices: ArenaSlice<f32>,
     gain: f32,
@@ -154,7 +154,7 @@ fn a_panic_unwinding_through_a_realtime_scope_orphans_the_block() {
     let before = a.stats().live_blocks;
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
         let _rt = RealtimeScope::enter();
-        // The install is a local of the unwound frame (an `Install` in flight in `process_block`).
+        // The install is a local of the unwound frame (an `Install` in flight in a block).
         let held = x;
         if held.slot == 3 {
             panic!("a node panics over a block holding an install");

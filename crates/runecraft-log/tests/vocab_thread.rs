@@ -1,5 +1,5 @@
-//! The re-entry guard of `flush_bounded` knows the drainer by the installed vocabulary's thread name, not by a literal
-//! (AMEND 1 F4): a flush asked on a thread with that name returns at once without flushing (the drainer can never
+//! The re-entry guard of `flush_bounded` knows the drainer by the installed vocabulary's thread name, not by a literal:
+//! a flush asked on a thread with that name returns at once without flushing (the drainer can never
 //! wait for itself), and one asked on any other thread flushes. The flush interval is a minute, so nothing else
 //! flushes in between. The mutant `--cfg mutant_drainer_thread_literal` (a literal name) must fail it.
 #[path = "common/example_vocab.rs"]

@@ -110,7 +110,7 @@ pub fn vocab() -> Option<&'static Vocab> {
     VOCAB.get().copied()
 }
 
-/// The levels (D2), in order, and their words: the contract's ([`runecraft_contracts::log::Level`]).
+/// The levels, in order, and their words: the contract's ([`runecraft_contracts::log::Level`]).
 pub use runecraft_contracts::log::{LEVELS, Level};
 /// The correlation id's grammar, the one every hop checks (an application's wire, a parent -> child frame, the
 /// child's echo): the contract's [`runecraft_contracts::log::corr_ok`], 1..=[`MAX_CORR_BYTES`] bytes of
@@ -127,7 +127,7 @@ pub const DEFAULT_LEVELS: u64 = uniform(Level::Warn);
 
 static WORD: AtomicU64 = AtomicU64::new(DEFAULT_LEVELS);
 
-/// D2: whether a site of `area` at `level` is on. One relaxed load and a compare: realtime-safe.
+/// Whether a site of `area` at `level` is on. One relaxed load and a compare: realtime-safe.
 #[inline(always)]
 pub fn enabled(area: Area, level: Level) -> bool {
     ((WORD.load(Ordering::Relaxed) >> ((area.id() as u32) * 4)) & 0xF) >= level as u64
@@ -375,11 +375,11 @@ pub struct Record {
 }
 
 thread_local! {
-    /// D7: the correlation id of the request this thread is serving (set by the wire's control loop).
+    /// The correlation id of the request this thread is serving (set by the wire's control loop).
     static CORR: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// D7: `corr` is this thread's correlation id until the guard drops (the previous one is restored).
+/// `corr` is this thread's correlation id until the guard drops (the previous one is restored).
 pub struct CorrScope {
     previous: Option<String>,
 }
@@ -404,7 +404,7 @@ pub fn current_corr() -> Option<String> {
     CORR.with(|c| c.borrow().clone())
 }
 
-/// D7: the 64-bit hash of a correlation id that realtime records carry (FNV-1a; 0 is "none").
+/// The 64-bit hash of a correlation id that realtime records carry (FNV-1a; 0 is "none").
 pub fn corr_hash(corr: &str) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in corr.bytes() {

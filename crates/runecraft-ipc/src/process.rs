@@ -380,7 +380,7 @@ fn spawn_impl(
     }
     let mut pid: libc::pid_t = 0;
     // The registration is task-wide: one spawn at a time in this process, so a child inherits only its own
-    // supervisor's right (D8: "the supervisor is the only thread that spawns"; several supervisors, e.g. a scan
+    // supervisor's right (the supervisor is the only thread that spawns; several supervisors, e.g. a scan
     // child's or parallel tests', take turns here). A spawn by other means (std::process::Command) inside the window
     // would inherit the right too; the host application spawns nothing else.
     static SPAWN: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -414,7 +414,7 @@ fn spawn_impl(
             }
         };
         if register.is_some() {
-            // Unregister on every path (D12).
+            // Unregister on every path.
             let _ = crate::bridge::register_ports(None);
         }
         spawned

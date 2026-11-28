@@ -6,7 +6,7 @@ use std::io;
 /// The instance id's exclusive bound: 2^53, the largest range exact as a JSON number in JavaScript.
 pub const INSTANCE_ID_LIMIT: u64 = 1 << 53;
 
-/// A random `instanceId` (D1): `getentropy`, nonzero, below 2^53 (exact as a JSON number in JavaScript).
+/// A random instance id: `getentropy`, nonzero, below 2^53 (exact as a JSON number in JavaScript).
 pub fn instance_id() -> u64 {
     loop {
         let mut b = [0u8; 8];

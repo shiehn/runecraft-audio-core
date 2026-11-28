@@ -10,7 +10,7 @@
 //! - the take epoch: control starts a take (odd), stops it (even) and parks until the IOProc acknowledges the stop or
 //!   a later epoch (or the IO thread has ended: the device stopped). Everything of the take is then published, and no
 //!   block of the take can follow; also with a new take started at once after the stop, before any block (the
-//!   stop completes on the start's ack). The IO side is the shipped `CaptureProducer::cycle` (S6);
+//!   stop completes on the start's ack). The IO side is the shipped `CaptureProducer::cycle`;
 //! - two mutants as `should_panic` models: the stamp pushed before the frames are published, and the ack stored
 //!   `Relaxed`. loom must find both.
 #![cfg(loom)]

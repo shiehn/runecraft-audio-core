@@ -1,4 +1,4 @@
-//! B1 and S6: before `open_file` the folder is untouched (no file, the links and the old files as
+//! Before `open_file` the folder is untouched (no file, the links and the old files as
 //! they were); the records made before the open follow `session.start`; `EXAMPLE_LOG_SALT` is the salt in effect, and
 //! the children get it and the levels.
 use runecraft_log::{Config, Level, log};
@@ -51,11 +51,11 @@ fn nothing_touches_the_folder_before_the_open_and_the_env_salt_rules() {
     assert_eq!(
         snapshot(&folder),
         before,
-        "B1: the folder is untouched before the open"
+        "the folder is untouched before the open"
     );
     assert_eq!(runecraft_log::info().file, None);
 
-    // S6: the env salt is the salt in effect; children get it and the levels; no --log-dir until one is set.
+    // The env salt is the salt in effect; children get it and the levels; no --log-dir until one is set.
     let key: [u8; 16] = std::array::from_fn(|i| i as u8);
     // A fixed vector under the env salt (Python's hmac, key 00..0f): the env salt is the key in effect.
     assert_eq!(runecraft_log::hash_name("Lab Gain"), "h:2669afe9");
@@ -73,7 +73,7 @@ fn nothing_touches_the_folder_before_the_open_and_the_env_salt_rules() {
         env.iter()
             .any(|(k, v)| k == "EXAMPLE_LOG" && v.to_str().unwrap().contains("net=info"))
     );
-    // R2: the LAUNCH levels, never a temporary setLog level; inherited copies replaced, never duplicated.
+    // The LAUNCH levels, never a temporary level; inherited copies replaced, never duplicated.
     runecraft_log::set_levels(
         runecraft_log::uniform(Level::Trace),
         Some(Duration::from_secs(60)),

@@ -1,4 +1,4 @@
-//! D5 / D6: the files. Owned by the drainer thread alone.
+//! The files. Owned by the drainer thread alone.
 //!
 //! - One file per session, `<comp>-<UTC>-<pid>.log`, rotated at `rotate_bytes` to `<comp>-<UTC>-<pid>-<n>.log`.
 //! - The active file is opened with `openat` in the folder held open since install (`O_WRONLY | O_CREAT | O_APPEND |
@@ -15,7 +15,7 @@ use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
-/// The per-component caps (D5).
+/// The per-component caps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Caps {
@@ -46,7 +46,7 @@ impl Default for Caps {
     }
 }
 
-/// D5: writing stops below `stop_below` free bytes and resumes above `resume_above`.
+/// Writing stops below `stop_below` free bytes and resumes above `resume_above`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct DiskRule {
@@ -128,9 +128,9 @@ pub(crate) struct Writer {
     caps: Caps,
     pub(crate) previous: Option<String>,
     pub(crate) previous_clean: Option<bool>,
-    /// S8: the `current` file is still held by a live process (another core in this folder): not a previous session.
+    /// The `current` file is still held by a live process (another writer in this folder): not a previous session.
     pub(crate) previous_running: bool,
-    /// S1: a failed rotation is retried no sooner than this.
+    /// A failed rotation is retried no sooner than this.
     retry_at: Option<Instant>,
     last_complaint: Option<Instant>,
     /// Lines that never reached the file (the hard ceiling, a failed write).
@@ -139,11 +139,11 @@ pub(crate) struct Writer {
     pub(crate) tag: &'static str,
 }
 
-/// The log files' and the salt's mode (S4).
+/// The log files' and the salt's mode.
 pub(crate) const FILE_MODE: u32 = 0o600;
-/// S1: past a failed rotation the file may grow to this many times the rotation size, never more.
+/// Past a failed rotation the file may grow to this many times the rotation size, never more.
 pub(crate) const CEILING_FACTOR: u64 = 2;
-/// S1: the wait before a failed rotation is tried again.
+/// The wait before a failed rotation is tried again.
 pub(crate) const ROTATE_RETRY: Duration = Duration::from_millis(250);
 
 fn open_locked(dir: &OwnedFd, folder: &Path, name: &str) -> Result<File, String> {
@@ -176,7 +176,7 @@ pub(crate) fn locked_elsewhere(dir: BorrowedFd<'_>, name: &str) -> bool {
     }
 }
 
-/// R3: whether a live process holds `name` under flock: Some(true) only for a held flock; Some(false) for a file
+/// Whether a live process holds `name` under flock: Some(true) only for a held flock; Some(false) for a file
 /// nobody holds; None when nothing (or a dangling link's nothing) is there.
 pub(crate) fn held_by_another(dir: BorrowedFd<'_>, name: &str) -> Option<bool> {
     let f = runecraft_ipc::dirfd::open_read(dir, name).ok()?;
@@ -188,7 +188,7 @@ pub(crate) fn held_by_another(dir: BorrowedFd<'_>, name: &str) -> Option<bool> {
     }
 }
 
-/// Whether the file's last complete line is `session.end` (a torn last line is skipped, D4).
+/// Whether the file's last complete line is `session.end` (a torn last line is skipped).
 pub(crate) fn ended_clean(dir: BorrowedFd<'_>, name: &str) -> Option<bool> {
     let mut f = runecraft_ipc::dirfd::open_read(dir, name).ok()?;
     let len = f.metadata().ok()?.len();
@@ -238,10 +238,10 @@ impl Writer {
         let mut previous_running = false;
         if let Some(p) = &previous {
             match held_by_another(dir.as_fd(), p) {
-                // S8: a live session, not a previous one: `previous` is left where it is.
+                // A live session, not a previous one: `previous` is left where it is.
                 Some(true) => previous_running = true,
                 Some(false) => previous_clean = ended_clean(dir.as_fd(), p),
-                // R3: `current` dangles (its file is gone, or unreadable): the previous session was unclean.
+                // `current` dangles (its file is gone, or unreadable): the previous session was unclean.
                 None => previous_clean = Some(false),
             }
         }
@@ -289,7 +289,7 @@ impl Writer {
     }
 
     /// One whole line (with its `\n`) into the buffer; rotation first when it would cross the size limit. False: the
-    /// line was dropped at the hard ceiling (S1) and counted in `lost`.
+    /// line was dropped at the hard ceiling and counted in `lost`.
     pub(crate) fn push_line(&mut self, line: &[u8]) -> bool {
         let pending = self.size + self.buf.len() as u64;
         if pending + line.len() as u64 > self.rotate_bytes && pending > 0 {
@@ -320,7 +320,7 @@ impl Writer {
     /// `write(2)` of the buffer (O_APPEND: two writers in one folder never interleave inside a line, since each line
     /// is inside one write of whole lines). No fsync: a `kill -9` keeps every written byte (the page cache). True when
     /// every byte landed. A partial write (ENOSPC) is ended with a `\n`, so the torn piece is a line of its own that
-    /// readers skip, never glued to the next record (N3); its lines count as lost.
+    /// readers skip, never glued to the next record; its lines count as lost.
     pub(crate) fn flush(&mut self) -> bool {
         if self.buf.is_empty() {
             return true;
@@ -357,7 +357,7 @@ impl Writer {
         ok
     }
 
-    /// One stderr line per minute at most (S1).
+    /// One stderr line per minute at most.
     fn complain(&mut self, what: &str) {
         let now = Instant::now();
         if self
@@ -394,7 +394,7 @@ impl Writer {
         }
     }
 
-    /// D5's caps, oldest first, never the active file or a locked one (all through the held folder, S2).
+    /// The caps, oldest first, never the active file or a locked one (all through the held folder).
     pub(crate) fn enforce_caps(&mut self) {
         let dir = self.dir.as_fd();
         let Ok(names) = runecraft_ipc::dirfd::list(dir) else {
@@ -458,7 +458,7 @@ pub fn parse_salt(s: &str) -> Option<[u8; 16]> {
     Some(b)
 }
 
-/// S3/S4 (the standalone fallback when the salt variable is absent): the folder's `salt` file, 16 random bytes
+/// The standalone fallback when the salt variable is absent: the folder's `salt` file, 16 random bytes
 /// as 32 hex, mode 0600. Made as `salt.<pid>.tmp` (`O_CREAT | O_EXCL | O_NOFOLLOW`), then moved into place with a
 /// rename that never replaces, so two creators never mix; the loser (and any reader that finds it half-written)
 /// reads the winner's, retrying briefly. `Err`: why there is no usable file salt (the caller records it, loudly).
@@ -772,7 +772,7 @@ mod tests {
         );
     }
 
-    /// S1: a rotation that cannot open its file backs off (no per-line retry) and the file stops at the ceiling.
+    /// A rotation that cannot open its file backs off (no per-line retry) and the file stops at the ceiling.
     #[test]
     fn a_failed_rotation_backs_off_and_the_file_stops_at_the_ceiling() {
         let d = scratch("rot-fail");
@@ -797,7 +797,7 @@ mod tests {
         assert_eq!(w.part, 1);
     }
 
-    /// S2: after the folder is moved away, the caps and links act in the moved folder, never in a new folder that now
+    /// After the folder is moved away, the caps and links act in the moved folder, never in a new folder that now
     /// sits at the old path.
     #[test]
     fn caps_and_links_stay_in_the_held_folder_after_it_moves() {
@@ -833,7 +833,7 @@ mod tests {
         assert!(moved.join("current").symlink_metadata().is_ok());
     }
 
-    /// S8: a `current` still held by a live writer is not a previous session.
+    /// A `current` still held by a live writer is not a previous session.
     #[test]
     fn a_running_session_is_not_taken_for_a_previous_one() {
         let d = scratch("running");
@@ -855,7 +855,7 @@ mod tests {
         drop(first);
     }
 
-    /// R3: a dangling `current` is an unclean previous session, never a running one.
+    /// A dangling `current` is an unclean previous session, never a running one.
     #[test]
     fn a_dangling_current_is_an_unclean_previous_not_a_running_one() {
         let d = scratch("dangling");

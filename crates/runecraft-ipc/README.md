@@ -47,7 +47,6 @@ A shared-memory region as both sides see it (here in one process).
 use std::sync::atomic::Ordering;
 
 use runecraft_ipc::bridge::Mapping;
-use runecraft_ipc::digest::Sha256;
 use runecraft_ipc::instance::instance_id;
 
 const LEN: usize = 4096;
@@ -71,13 +70,11 @@ fn main() -> std::io::Result<()> {
     for w in ours.u32s(8, 4) {
         bytes.extend_from_slice(&w.load(Ordering::Acquire).to_le_bytes());
     }
-    let digest = Sha256::digest(&bytes);
+    let sum: u32 = bytes.iter().map(|&b| u32::from(b)).sum();
     println!(
-        "region of {} bytes, instance {id:016x}, counter {}, digest {:02x}{:02x}..",
+        "region of {} bytes, instance {id:016x}, counter {}, byte sum {sum}",
         ours.len(),
-        ours.u32(8).load(Ordering::Acquire),
-        digest[0],
-        digest[1]
+        ours.u32(8).load(Ordering::Acquire)
     );
     Ok(())
 }

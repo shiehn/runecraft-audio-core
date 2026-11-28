@@ -17,8 +17,9 @@
 //! **Never on the audio callback.** The lock is an OS lock and the write is a syscall (N1): the realtime code says
 //! things through a log's realtime rings, never through these macros. The `clippy.toml` of every crate with
 //! realtime-thread code lists [`err`] and [`out`] (what the
-//! macros expand to) next to `std::io::stderr`, so only a reasoned control-side allow can call them (each crate's
-//! `lint_probe_stderr`, under `--cfg lint_probe`, shows the ban firing through the expansion); every crate root denies `clippy::print_stderr` (and a host process's roots `clippy::print_stdout`), so
+//! macros expand to) next to `std::io::stderr`, so only a reasoned control-side allow can call them (a crate's
+//! lint probe, under `--cfg lint_probe`, shows the ban firing through the expansion); every crate root denies
+//! `clippy::print_stderr` (and a host process's roots `clippy::print_stdout`), so
 //! `eprintln!` / `println!` cannot come back outside test code (a structural test of the host application).
 //!
 //! **Why here.** This is the lowest crate every crate that writes diagnostics already depends on, and every other write to
