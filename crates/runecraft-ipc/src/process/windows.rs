@@ -24,15 +24,19 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::io::{AsHandle, BorrowedHandle, OwnedHandle};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
+use windows_sys::Win32::Foundation::{
+    ERROR_BROKEN_PIPE, ERROR_MORE_DATA, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+};
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
     JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    JOBOBJECT_BASIC_PROCESS_ID_LIST, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectBasicProcessIdList, JobObjectExtendedLimitInformation, QueryInformationJobObject,
     SetInformationJobObject, TerminateJobObject,
 };
+use windows_sys::Win32::System::Pipes::PeekNamedPipe;
 use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
     DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, INFINITE,
@@ -347,6 +351,99 @@ impl GroupLeader {
     pub fn stderr_dropped(&self) -> u64 {
         self.stderr_dropped.load(Ordering::Acquire)
     }
+
+    /// The ids of the processes in the group's job now (the leader too, while it runs): the job's process list. No
+    /// process leaves the job (it allows no breakaway), so these are every live process the leader started, at any
+    /// depth: unix's process group and its descendants in one list.
+    pub fn member_pids(&self) -> io::Result<Vec<u32>> {
+        job_pids(&self.job)
+    }
+}
+
+/// The ids of the processes in `job` (`JobObjectBasicProcessIdList`), the buffer grown to the job's count when it
+/// was too small (a process started between two calls is retried, a bounded number of times).
+fn job_pids(job: &OwnedHandle) -> io::Result<Vec<u32>> {
+    const HEADER: usize =
+        std::mem::size_of::<JOBOBJECT_BASIC_PROCESS_ID_LIST>() - std::mem::size_of::<usize>();
+    let mut cap = 64usize;
+    for _ in 0..8 {
+        // usize words: the structure's alignment; the header (two u32) then `cap` ids.
+        let words = HEADER.div_ceil(std::mem::size_of::<usize>()) + cap;
+        let mut buf = vec![0usize; words];
+        let bytes = (words * std::mem::size_of::<usize>()) as u32;
+        // SAFETY: our own job handle; `buf` is a live, writable, usize-aligned buffer of `bytes` bytes, the size
+        // passed; the call writes at most that many and keeps no pointer.
+        let ok = unsafe {
+            QueryInformationJobObject(
+                raw(job),
+                JobObjectBasicProcessIdList,
+                buf.as_mut_ptr().cast(),
+                bytes,
+                std::ptr::null_mut(),
+            )
+        };
+        // SAFETY: the buffer starts with the structure's header, written by the call (or zero), and is aligned for it.
+        let list = unsafe { &*(buf.as_ptr() as *const JOBOBJECT_BASIC_PROCESS_ID_LIST) };
+        if ok == 0 {
+            let e = io::Error::last_os_error();
+            if e.raw_os_error() != Some(ERROR_MORE_DATA as i32) {
+                return Err(e);
+            }
+            cap = (list.NumberOfAssignedProcesses as usize).max(cap) + 16;
+            continue;
+        }
+        let n = (list.NumberOfProcessIdsInList as usize).min(cap);
+        let first = HEADER.div_ceil(std::mem::size_of::<usize>());
+        return Ok(buf[first..first + n].iter().map(|&p| p as u32).collect());
+    }
+    Err(io::Error::other("the job's process list kept growing"))
+}
+
+/// How long [`poll_readable`] sleeps between two peeks.
+const PEEK_SLICE: Duration = Duration::from_millis(5);
+
+/// Whether the pipe read end `h` has bytes to read, or is at its end, within `timeout_ms` (0: look once): the Windows
+/// counterpart of unix's `poll_readable`, for an anonymous pipe (which has no readiness wait). It peeks
+/// (`PeekNamedPipe`, which never blocks) every 5 ms until then. A broken pipe (every write end closed) is ready:
+/// the read that follows returns end of file.
+pub fn poll_readable(h: BorrowedHandle<'_>, timeout_ms: i32) -> io::Result<bool> {
+    use std::os::windows::io::AsRawHandle;
+    let deadline = Instant::now() + Duration::from_millis(u64::from(timeout_ms.max(0) as u32));
+    loop {
+        let mut avail: u32 = 0;
+        // SAFETY: a live pipe handle, borrowed for the call; no buffer (size 0: only the count is read); `avail` is a
+        // live out-parameter; the other out-parameters are null (not wanted).
+        let ok = unsafe {
+            PeekNamedPipe(
+                h.as_raw_handle() as HANDLE,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut avail,
+                std::ptr::null_mut(),
+            )
+        };
+        if ok == 0 {
+            let e = io::Error::last_os_error();
+            // The mutation check (never in a normal build): a broken pipe is not ready, so its reader never sees the
+            // end. `a_broken_pipe_is_ready` must fail.
+            if e.raw_os_error() == Some(ERROR_BROKEN_PIPE as i32)
+                && !cfg!(mutant_peek_broken_not_ready)
+            {
+                return Ok(true);
+            }
+            if e.raw_os_error() != Some(ERROR_BROKEN_PIPE as i32) {
+                return Err(e);
+            }
+        } else if avail > 0 {
+            return Ok(true);
+        }
+        let now = Instant::now();
+        if now >= deadline {
+            return Ok(false);
+        }
+        std::thread::sleep((deadline - now).min(PEEK_SLICE));
+    }
 }
 
 impl Drop for GroupLeader {
@@ -389,15 +486,24 @@ impl GroupLeader {
 // The spawn
 // ---------------------------------------------------------------------------------------------------------------------
 
-/// A new job for one child: killed when its last handle closes, and an unhandled exception ends its process (no
-/// error-reporting box holds a crashed child).
+/// A new job for one child: killed when its last handle closes, an unhandled exception ends its process (no
+/// error-reporting box holds a crashed child), and no process leaves it (no breakaway limit: a process the child
+/// starts with `CREATE_BREAKAWAY_FROM_JOB` is refused).
 fn child_job() -> io::Result<OwnedHandle> {
     // SAFETY: an anonymous job with the default security; owned at once.
     let job = own(unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) })?;
     // SAFETY: an all-zero JOBOBJECT_EXTENDED_LIMIT_INFORMATION is valid; only the limit flags are set.
     let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
-    info.BasicLimitInformation.LimitFlags =
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
+    // The mutation check (never in a normal build): the job allows breakaway.
+    // `a_process_of_the_job_cannot_break_away` must fail.
+    let breakaway = if cfg!(mutant_job_breakaway_ok) {
+        JOB_OBJECT_LIMIT_BREAKAWAY_OK
+    } else {
+        0
+    };
+    info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
+        | breakaway;
     // SAFETY: our job and a live structure of the class's size.
     if unsafe {
         SetInformationJobObject(

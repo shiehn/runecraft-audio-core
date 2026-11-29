@@ -107,6 +107,33 @@ fn child_entry() {
             tx.send(b"aftr", &[], soon()).unwrap();
             std::thread::sleep(Duration::from_secs(5));
         }
+        "tree" => {
+            // A grandchild (it inherits the job), then wait to be killed: the job's kill ends it, never waited here.
+            #[allow(clippy::zombie_processes)]
+            let _g = std::process::Command::new("cmd")
+                .args(["/C", "ping", "-n", "60", "127.0.0.1"])
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            std::thread::sleep(Duration::from_secs(60));
+        }
+        "breakaway" => {
+            // Try to leave the job: exit 0 when refused (access denied), 1 when it worked (the escapee is killed).
+            use std::os::windows::process::CommandExt;
+            const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+            match std::process::Command::new("cmd")
+                .args(["/C", "exit", "0"])
+                .creation_flags(CREATE_BREAKAWAY_FROM_JOB)
+                .spawn()
+            {
+                Err(e) if e.raw_os_error() == Some(5) => std::process::exit(0),
+                Err(_) => std::process::exit(2),
+                Ok(mut escapee) => {
+                    let _ = escapee.kill();
+                    std::process::exit(1)
+                }
+            }
+        }
         "exit3" => std::process::exit(3),
         "exit-kill-code" => std::process::exit(runecraft_ipc::process::windows::KILLED_EXIT as i32),
         "abort" => std::process::abort(),
@@ -294,6 +321,74 @@ fn a_child_stderr_reaches_the_caller() {
     }
     assert_eq!(leader.stderr_dropped(), 0);
     leader.kill_group().unwrap();
+}
+
+/// The group's members are the job's process list: the leader and what it started (a grandchild too), and none
+/// once the group is killed and the leader reaped.
+#[test]
+fn the_groups_members_are_its_jobs_processes() {
+    let (_r, w) = std::io::pipe().unwrap();
+    let (_p, c) = channel_pair().unwrap();
+    let leader = spawn_group_part("tree", c, &w);
+    let until = soon();
+    let mut members = leader.member_pids().unwrap();
+    while members.len() < 3 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+        members = leader.member_pids().unwrap();
+    }
+    assert!(members.contains(&leader.pid()), "{members:?}");
+    assert!(members.len() >= 3, "the leader, cmd and ping: {members:?}");
+    leader.kill_group().unwrap();
+    let until = soon();
+    while !leader.member_pids().unwrap().is_empty() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(
+        leader.member_pids().unwrap(),
+        Vec::<u32>::new(),
+        "the kill ended them all"
+    );
+    assert_eq!(leader.reap().unwrap(), ChildExit::Killed);
+}
+
+/// No process leaves the group: a process of the job that asks to start one outside it (`CREATE_BREAKAWAY_FROM_JOB`)
+/// is refused, so a scan's descendant is always in its job. `--cfg mutant_job_breakaway_ok` must fail this.
+#[test]
+fn a_process_of_the_job_cannot_break_away() {
+    let (_r, w) = std::io::pipe().unwrap();
+    let (_p, c) = channel_pair().unwrap();
+    let leader = spawn_group_part("breakaway", c, &w);
+    assert_eq!(
+        leader.reap().unwrap(),
+        ChildExit::Exited(0),
+        "the breakaway was refused"
+    );
+}
+
+/// The pipe poll: an empty pipe is not ready (within its timeout), one with bytes is, and one whose every write end
+/// is closed is (its read returns end of file). `--cfg mutant_peek_broken_not_ready` must fail this.
+#[test]
+fn a_broken_pipe_is_ready() {
+    use runecraft_ipc::process::windows::poll_readable;
+    use std::os::windows::io::AsHandle;
+    let (mut r, mut w) = std::io::pipe().unwrap();
+    let t = Instant::now();
+    assert!(!poll_readable(r.as_handle(), 30).unwrap(), "empty");
+    assert!(
+        t.elapsed() >= Duration::from_millis(30),
+        "it waited its timeout"
+    );
+    std::io::Write::write_all(&mut w, b"x").unwrap();
+    assert!(poll_readable(r.as_handle(), 0).unwrap(), "a byte");
+    let mut b = [0u8; 1];
+    assert_eq!(std::io::Read::read(&mut r, &mut b).unwrap(), 1);
+    drop(w);
+    assert!(poll_readable(r.as_handle(), 1000).unwrap(), "broken: ready");
+    assert_eq!(
+        std::io::Read::read(&mut r, &mut b).unwrap(),
+        0,
+        "end of file"
+    );
 }
 
 /// A flood of stderr that nobody drains never blocks the child nor its control frame: the pump's bounded queue drops
