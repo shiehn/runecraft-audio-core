@@ -12,15 +12,13 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom, Write};
 #[cfg(unix)]
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-// Windows: the unix names over handles (`runecraft_ipc::dirfd::os`), so this file compiles unchanged.
+#[path = "writer/unix.rs"]
+mod os;
 #[cfg(windows)]
-use runecraft_ipc::dirfd::os::{AsFd, BorrowedFd, OwnedFd};
-// The folder and file calls of the OS (the same functions on each).
-#[cfg(unix)]
-use runecraft_ipc::process::unix as osp;
-#[cfg(windows)]
-use runecraft_ipc::process::windows as osp;
+#[path = "writer/windows.rs"]
+mod os;
+
+use os::{AsFd, BorrowedFd, OwnedFd, osp, read_link, set_link};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -213,37 +211,9 @@ pub(crate) fn ended_clean(dir: BorrowedFd<'_>, name: &str) -> Option<bool> {
     )
 }
 
-/// `link` -> `target` in the held folder: a temporary link, then an atomic `renameat` over the old one.
-#[cfg(unix)]
-fn set_link(dir: BorrowedFd<'_>, link: &str, target: &str) {
-    let tmp = format!(".{link}.{}.tmp", std::process::id());
-    let _ = runecraft_ipc::dirfd::unlink(dir, &tmp);
-    if runecraft_ipc::dirfd::symlink(target, dir, &tmp).is_ok()
-        && runecraft_ipc::dirfd::rename(dir, &tmp, link).is_err()
-    {
-        let _ = runecraft_ipc::dirfd::unlink(dir, &tmp);
-    }
-}
-
-/// The plain file name `link` points at in the folder, if it is one of `comp`'s files.
-#[cfg(unix)]
+/// The plain file name the platform pointer names, if it is one of `comp`'s logs.
 fn link_target(dir: BorrowedFd<'_>, link: &str, comp: &str) -> Option<String> {
-    let s = runecraft_ipc::dirfd::readlink(dir, link)?;
-    (!s.contains('/') && s.starts_with(&format!("{comp}-")) && s.ends_with(".log")).then_some(s)
-}
-
-/// Windows: `link` -> `target` as the pointer file `<link>.txt` (links need a privilege on Windows), written whole and
-/// renamed into place.
-#[cfg(windows)]
-fn set_link(dir: BorrowedFd<'_>, link: &str, target: &str) {
-    let _ = runecraft_ipc::dirfd::write_pointer(dir, &format!("{link}.txt"), target);
-}
-
-/// Windows: the plain file name the pointer file `<link>.txt` holds, if it is well formed and one of `comp`'s files.
-#[cfg(windows)]
-fn link_target(dir: BorrowedFd<'_>, link: &str, comp: &str) -> Option<String> {
-    let s = runecraft_ipc::dirfd::read_pointer(dir, &format!("{link}.txt"))?;
-    (s.starts_with(&format!("{comp}-")) && s.ends_with(".log")).then_some(s)
+    read_link(dir, link).filter(|s| s.starts_with(&format!("{comp}-")) && s.ends_with(".log"))
 }
 
 /// The file a log folder's `current` names (its link on unix, its pointer file on Windows), if it is one of `comp`'s
@@ -574,6 +544,60 @@ mod tests {
             .collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn current_and_previous_require_a_component_log_leaf() {
+        let d = scratch("pointer-leaves");
+        let dir = d.as_path();
+        let valid = "core-valid.log";
+        let wrong = "other-valid.log";
+        let nested = "core-nested/inside.log";
+        fs::write(dir.join(valid), b"").unwrap();
+        fs::write(dir.join(wrong), b"").unwrap();
+        fs::create_dir(dir.join("core-nested")).unwrap();
+        fs::write(dir.join(nested), b"").unwrap();
+        for (link, resolve) in [
+            (
+                "current",
+                resolve_current as fn(&Path, &str) -> Option<String>,
+            ),
+            ("previous", resolve_previous),
+        ] {
+            let pointer = dir.join(link);
+            std::os::unix::fs::symlink(valid, &pointer).unwrap();
+            assert_eq!(resolve(dir, "core").as_deref(), Some(valid));
+            for target in [wrong, nested] {
+                fs::remove_file(&pointer).unwrap();
+                std::os::unix::fs::symlink(target, &pointer).unwrap();
+                assert_eq!(resolve(dir, "core"), None, "{link} target {target}");
+            }
+        }
+    }
+
+    #[test]
+    fn failed_pointer_replacement_preserves_destination_and_removes_temp() {
+        let dir = scratch("pointer-replacement");
+        let target = "core-valid.log";
+        fs::write(dir.join(target), b"").unwrap();
+        let (fd, _) = runecraft_ipc::process::unix::resolve_explicit_dir(&dir).unwrap();
+        set_link(fd.as_fd(), "current", target);
+        assert_eq!(resolve_current(&dir, "core").as_deref(), Some(target));
+
+        let blocked = dir.join("previous");
+        fs::create_dir(&blocked).unwrap();
+        let sentinel = blocked.join("keep");
+        fs::write(&sentinel, b"keep").unwrap();
+        set_link(fd.as_fd(), "previous", target);
+
+        assert_eq!(fs::read(&sentinel).unwrap(), b"keep");
+        assert_eq!(resolve_previous(&dir, "core"), None);
+        assert_eq!(resolve_current(&dir, "core").as_deref(), Some(target));
+        let temp = dir.join(format!(".previous.{}.tmp", std::process::id()));
+        assert_eq!(
+            fs::symlink_metadata(temp).unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
     }
 
     #[test]
