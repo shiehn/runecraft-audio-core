@@ -125,10 +125,10 @@ pub struct ChanRx {
 /// ```
 #[cfg(unix)]
 pub mod unix {
-    use super::{Access, ChildEnd, Transferable};
+    use super::Access;
     use std::os::fd::OwnedFd;
 
-    /// A [`Transferable`] as an owned descriptor.
+    /// A [`Transferable`](crate::channel::Transferable) as an owned descriptor.
     pub trait TransferableExt: Sized {
         /// `object`, given with `access`.
         fn from_fd(object: OwnedFd, access: Access) -> Self;
@@ -136,7 +136,7 @@ pub mod unix {
         fn into_fd(self) -> OwnedFd;
     }
 
-    /// A [`ChildEnd`] as an owned descriptor.
+    /// A [`ChildEnd`](crate::channel::ChildEnd) as an owned descriptor.
     pub trait ChildEndExt {
         /// The owned end (a test playing the child, or a child adopting its inherited end).
         fn into_fd(self) -> OwnedFd;
