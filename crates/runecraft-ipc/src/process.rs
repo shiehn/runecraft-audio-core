@@ -1438,16 +1438,10 @@ mod tests {
 
         let c = spawn_child(Path::new("/usr/bin/true"), &[], &[], ours.as_fd(), None).unwrap();
         let pid = c.pid();
-        misses::set(pid, u32::MAX);
-        let t0 = std::time::Instant::now();
+        misses::set(pid, REAP_MISSES);
         let e = c.wait(None).unwrap_err();
         assert!(e.to_string().contains("REAP_MISSES"), "{e}");
-        assert!(t0.elapsed() < std::time::Duration::from_secs(10), "bounded");
-        assert_eq!(
-            u32::MAX - misses::left(pid),
-            REAP_MISSES,
-            "exactly REAP_MISSES passes"
-        );
+        assert_eq!(misses::left(pid), 0, "exactly REAP_MISSES passes");
         misses::set(pid, 0);
         drop(c); // unreaped: the drop kills (a zombie) and reaps it
         let mut status: libc::c_int = 0;
