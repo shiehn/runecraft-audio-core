@@ -39,7 +39,8 @@ runecraft-rt = { path = ".", features = ["lab-death"] }
 
 # The mutation checks of this crate (each built with RUSTFLAGS="--cfg <mutant>" in a separate target dir; never in a
 # normal build: all are cfgs nothing sets):
-# src/os.rs: mutant_no_prefault makes the prefault calls no-ops (the host application's prefault tests must fail);
+# src/os.rs: mutant_no_prefault makes the prefault calls no-ops (tests/arena_prefault.rs and the host
+# application's prefault tests must fail);
 # mutant_wired_range_kept makes a WiredRange's Drop skip its munlock (the host application's wired-range
 # test must fail).
 # src/arena.rs: mutant_arena_free_inline makes an arena handle's Drop free inline on a realtime thread too
