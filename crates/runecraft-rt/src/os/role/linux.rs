@@ -164,6 +164,19 @@ pub(crate) fn promote_realtime() -> bool {
     grant(&mut Os::new()) != Got::Denied
 }
 
+/// The calling thread back to SCHED_OTHER. Lowering a thread's own policy needs no privilege, the RealtimeKit grant
+/// included; the reset-on-fork flag both grants set stays set (an unprivileged thread may not clear it, so asking to
+/// would be refused). One system call: no allocation, no lock. `--cfg mutant_demote_noop` (never in a normal build)
+/// returns without the call: os.rs's demotion test fails where the thread was granted.
+pub(crate) fn demote() -> bool {
+    if cfg!(mutant_demote_noop) {
+        return true;
+    }
+    let p = libc::sched_param { sched_priority: 0 };
+    // SAFETY: pid 0 is the calling thread; a live sched_param, only read.
+    unsafe { libc::sched_setscheduler(0, libc::SCHED_OTHER | libc::SCHED_RESET_ON_FORK, &p) == 0 }
+}
+
 /// Whether a time constraint is one the other systems accept: a non-zero period and computation, the computation
 /// within the constraint. Linux has no deadline policy to apply them to, but refuses the same requests up front.
 pub(crate) fn timing_valid(period: Duration, computation: Duration, constraint: Duration) -> bool {

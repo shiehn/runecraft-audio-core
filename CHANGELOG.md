@@ -16,6 +16,17 @@ Runecraft is pre-1.0: a minor release may change the public API. Each such chang
   blocking gets `SIGXCPU`, which kills the process by default. The whole RealtimeKit exchange ends within 2 s, a lower
   priority is asked for only after an explicit refusal, and the reply reader is bounded and refuses malformed and
   hostile replies. No public API change.
+- `runecraft_rt::os::demote_current()`: the calling thread back to the normal class after a realtime grant (Linux:
+  SCHED_OTHER, the reset-on-fork flag kept; false and unchanged elsewhere), for a realtime thread that must stop being
+  one while it runs, such as one found never to block. One system call, no allocation, no lock: callable from the
+  realtime thread itself on a fault path.
+
+### Changed
+
+- `alloc_guard::GuardedAlloc` lets a panicking thread allocate inside a `RealtimeScope`: a panic's own machinery (a
+  formatted message, the payload's box) allocates before any panic hook runs, and ended the process instead of
+  unwinding to the caller's `catch_unwind`. The window is the unwind: once the panic is caught, the guard applies
+  again. Allocation outside a panic is caught exactly as before.
 
 ## 0.4.0
 

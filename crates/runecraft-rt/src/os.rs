@@ -2040,6 +2040,24 @@ impl std::fmt::Display for RoleDenied {
 
 impl std::error::Error for RoleDenied {}
 
+/// Return the calling thread to the normal scheduling class after a realtime grant, for a thread that must stop being
+/// realtime while it runs (a realtime thread found never to block, before the OS's realtime CPU limit ends the
+/// process). True when the thread is now in the normal class. It may be called from the realtime thread itself on a
+/// fault path: one system call, no allocation, no lock. Call it once, not per block.
+///
+/// Linux: SCHED_OTHER (the reset-on-fork flag stays set). Other systems: false, nothing changed (macOS's deadline
+/// threads belong to the HAL; on Windows, dropping the [`RoleGrant`] undoes it).
+pub fn demote_current() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        role::linux::demote()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
 /// Put the calling thread in `class`. The macOS body is today's call for each class, with its numbers:
 /// [`set_time_constraint`], [`set_thread_qos_user_interactive`], [`set_thread_qos_user_initiated`],
 /// [`set_thread_qos_utility`]. The Windows body is `os/win.rs`'s (see [`ThreadClass`]); its `error` is a Win32 code. At
@@ -2300,6 +2318,49 @@ mod tests {
                     }
                 ),
             }
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// Linux: a granted thread demoted is back in SCHED_OTHER, its reset-on-fork flag kept; demoting a normal thread is
+    /// a no-op that succeeds; another thread's policy is untouched. Where the grant is denied (no RLIMIT_RTPRIO and no
+    /// RealtimeKit) only the no-op half runs (`--cfg mutant_demote_noop` fails where it is granted).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_demoted_linux_thread_is_back_in_the_normal_class() {
+        // SAFETY: pid 0 is the calling thread; no arguments are written.
+        let policy = || unsafe { libc::sched_getscheduler(0) };
+        std::thread::spawn(move || {
+            assert!(demote_current(), "a normal thread demotes as a no-op");
+            assert_eq!(policy() & !libc::SCHED_RESET_ON_FORK, libc::SCHED_OTHER);
+            let ms = Duration::from_millis;
+            let rt = ThreadClass::Realtime {
+                period: ms(10),
+                computation: ms(5),
+                constraint: ms(10),
+            };
+            let Ok(g) = promote_current(rt) else {
+                eprintln!("the realtime grant is denied here: only the no-op half ran");
+                return;
+            };
+            g.keep_for_thread();
+            let granted = policy();
+            assert!(
+                matches!(
+                    granted & !libc::SCHED_RESET_ON_FORK,
+                    libc::SCHED_FIFO | libc::SCHED_RR
+                ),
+                "granted: {granted}"
+            );
+            let other = std::thread::spawn(policy).join().unwrap();
+            assert!(demote_current());
+            assert_eq!(policy(), libc::SCHED_OTHER | libc::SCHED_RESET_ON_FORK);
+            assert_eq!(
+                other & !libc::SCHED_RESET_ON_FORK,
+                libc::SCHED_OTHER,
+                "a new thread starts normal"
+            );
         })
         .join()
         .unwrap();

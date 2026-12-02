@@ -54,6 +54,66 @@ fn allocating_in_the_callback_is_caught_and_reported() {
     );
 }
 
+/// A panic with a formatted message inside the scope: its machinery allocates (the message, the payload's box) while the
+/// thread is panicking, before any hook can run, and those pass; the panic is caught and the process lives on. Once it
+/// is caught the window is closed: the next allocation in the same scope is caught as before.
+#[test]
+fn a_formatted_panic_in_the_callback_unwinds_and_the_window_closes_after_it() {
+    match std::env::var(CHILD).as_deref() {
+        Ok("panic") => {
+            let n = std::hint::black_box(7u32);
+            let r = std::panic::catch_unwind(|| {
+                let _rt = RealtimeScope::enter();
+                panic!("a formatted panic: {n}");
+            });
+            assert!(r.is_err());
+            std::process::exit(0);
+        }
+        Ok("after") => {
+            let _rt = RealtimeScope::enter();
+            let n = std::hint::black_box(7u32);
+            let r = std::panic::catch_unwind(|| panic!("a formatted panic: {n}"));
+            std::mem::forget(r); // its box is not freed inside the scope
+            let v: Vec<u8> = Vec::with_capacity(16); // not panicking any more: the guard ends the process here
+            std::hint::black_box(v);
+            std::process::exit(0);
+        }
+        _ => {}
+    }
+    let run = |mode: &str| {
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "a_formatted_panic_in_the_callback_unwinds_and_the_window_closes_after_it",
+                "--nocapture",
+            ])
+            .env(CHILD, mode)
+            .output()
+            .unwrap()
+    };
+    let out = run("panic");
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "the panicking thread's allocations pass: {:?}\n{}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("a formatted panic: 7"));
+    let out = run("after");
+    assert_eq!(
+        out.status.code(),
+        Some(N1_VIOLATION_EXIT),
+        "after the panic is caught the guard is back: {:?}\n{}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stderr)
+            .contains("N1 violated: allocation inside the audio callback")
+    );
+}
+
 #[test]
 fn no_allocation_inside_the_scope_is_fine_and_outside_is_counted() {
     let before = allocation_count();

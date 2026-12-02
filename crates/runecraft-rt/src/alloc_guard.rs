@@ -148,6 +148,17 @@ fn violation(what: &[u8]) -> ! {
     std::process::abort();
 }
 
+/// Whether an allocation, reallocation or free on this thread breaks N1: inside a [`RealtimeScope`] and not panicking.
+/// A panicking thread's call is already lost (it plays silence and is reported); its panic machinery allocates (a
+/// formatted message, the payload's box) before any hook can run, so those pass instead of ending the process. The
+/// panic count `std::thread::panicking` reads is raised before the message is formatted and lowered once the panic is
+/// caught, so the window is exactly the unwind. `--cfg mutant_guard_blocks_panicking` (never in a normal build) checks
+/// the scope alone: tests/alloc_guard.rs's formatted-panic test fails.
+#[inline]
+fn breaks_n1() -> bool {
+    in_realtime() && (cfg!(mutant_guard_blocks_panicking) || !std::thread::panicking())
+}
+
 /// The guarded allocator: the system allocator plus the realtime check (always on where it is installed; install it in
 /// debug builds and tests).
 pub struct GuardedAlloc;
@@ -155,7 +166,7 @@ pub struct GuardedAlloc;
 // SAFETY: every method forwards to System with the same arguments; the extra code allocates nothing.
 unsafe impl GlobalAlloc for GuardedAlloc {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if in_realtime() {
+        if breaks_n1() {
             violation(b"allocation inside the audio callback");
         }
         ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
@@ -164,7 +175,7 @@ unsafe impl GlobalAlloc for GuardedAlloc {
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        if in_realtime() {
+        if breaks_n1() {
             violation(b"free inside the audio callback");
         }
         // SAFETY: forwarded unchanged.
@@ -172,7 +183,7 @@ unsafe impl GlobalAlloc for GuardedAlloc {
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        if in_realtime() {
+        if breaks_n1() {
             violation(b"reallocation inside the audio callback");
         }
         ALLOCATIONS.fetch_add(1, Ordering::Relaxed);

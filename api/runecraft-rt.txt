@@ -687,6 +687,7 @@ pub fn runecraft_rt::os::WiredRange::is_empty(&self) -> bool
 pub fn runecraft_rt::os::WiredRange::len(&self) -> usize
 pub fn runecraft_rt::os::WiredRange::start_addr(&self) -> usize
 pub fn runecraft_rt::os::available_memory() -> core::option::Option<u64>
+pub fn runecraft_rt::os::demote_current() -> bool
 pub fn runecraft_rt::os::image_segment_prefix(seg: &runecraft_rt::os::ImageSegment, bytes: usize) -> runecraft_rt::os::ImageSegment
 pub fn runecraft_rt::os::image_segments() -> alloc::vec::Vec<runecraft_rt::os::ImageSegment>
 pub fn runecraft_rt::os::lock_image_segment(seg: &runecraft_rt::os::ImageSegment) -> core::result::Result<(), runecraft_rt::os::LockError>
