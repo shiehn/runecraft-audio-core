@@ -16,6 +16,8 @@ use std::time::Duration;
 /// The Linux bodies of the memory queries (`/proc`, pressure-stall information).
 #[cfg(target_os = "linux")]
 mod linux;
+/// The per-OS bodies of the realtime role grant.
+mod role;
 #[cfg(windows)]
 mod win;
 /// The process-wide error mode (Windows): no system error dialog ever blocks a failed load. Called once at start-up by
@@ -1875,8 +1877,13 @@ pub fn thread_qos_class() -> Option<QosClass> {
 }
 
 /// Put the calling thread under the Mach time-constraint policy (period = the block, computation ≈ ½ period,
-/// constraint = period). False when the kernel refuses it, and always on other targets (Windows' deadline, MMCSS, must
-/// be reverted: [`promote_current`]).
+/// constraint = period). False when the kernel refuses it. Linux: the same numbers are checked (a zero period or
+/// computation, or a computation over the constraint, is refused up front) but not applied, as Linux has no deadline
+/// policy to take them; a valid request gives the calling thread SCHED_FIFO directly where `RLIMIT_RTPRIO` allows it,
+/// else SCHED_RR through RealtimeKit, false when both refuse. The RealtimeKit path first lowers the **process-wide**
+/// `RLIMIT_RTTIME` (180 ms soft, 200 ms hard, never restored; only once the system bus answers): a realtime thread of
+/// the process that then runs that long without blocking gets `SIGXCPU`, which kills the whole process by default.
+/// Always false on Windows (its deadline, MMCSS, must be reverted: [`promote_current`]).
 pub fn set_time_constraint(period: Duration, computation: Duration, constraint: Duration) -> bool {
     #[cfg(target_os = "macos")]
     {
@@ -1899,7 +1906,16 @@ pub fn set_time_constraint(period: Duration, computation: Duration, constraint: 
         };
         kr == 0
     }
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(target_os = "linux")]
+    {
+        // Linux has no deadline policy to take these numbers: they are checked as the other systems check them
+        // (`--cfg mutant_linux_timing_unchecked` skips it), then SCHED_FIFO directly, else SCHED_RR through
+        // RealtimeKit; the period is served by the thread blocking on its device each period.
+        (cfg!(mutant_linux_timing_unchecked)
+            || role::linux::timing_valid(period, computation, constraint))
+            && role::linux::promote_realtime()
+    }
+    #[cfg(windows)]
     {
         let _ = (period, computation, constraint);
         false
@@ -1913,7 +1929,8 @@ pub fn set_time_constraint(period: Duration, computation: Duration, constraint: 
 #[non_exhaustive]
 pub enum ThreadClass {
     /// A deadline thread (a hosted chain's): the block's period, its computation budget and its constraint (macOS:
-    /// the Mach time-constraint policy, [`set_time_constraint`]).
+    /// the Mach time-constraint policy, [`set_time_constraint`]; Linux: checked the same way, then SCHED_FIFO or
+    /// SCHED_RR, as Linux has no deadline policy).
     Realtime {
         /// The block's period.
         period: Duration,
@@ -1935,7 +1952,8 @@ pub enum ThreadClass {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Granted {
-    /// A deadline schedule (the block's period, computation and constraint).
+    /// A deadline schedule (the block's period, computation and constraint). On Linux, a realtime policy
+    /// (SCHED_FIFO, or SCHED_RR through RealtimeKit), not a deadline.
     Deadline,
     /// A scheduling class.
     Class(QosClass),
@@ -2043,6 +2061,24 @@ pub fn promote_current(class: ThreadClass) -> Result<RoleGrant, RoleDenied> {
             }
         };
         match class {
+            // Linux: invalid timing is refused as macOS refuses it (no error code); a refusal by the OS is `EPERM`.
+            #[cfg(target_os = "linux")]
+            ThreadClass::Realtime {
+                period,
+                computation,
+                constraint,
+            } => {
+                let valid = cfg!(mutant_linux_timing_unchecked)
+                    || role::linux::timing_valid(period, computation, constraint);
+                if !valid && !cfg!(mutant_role_always_granted) {
+                    return Err(denied(None));
+                }
+                match granted(valid && role::linux::promote_realtime(), Granted::Deadline) {
+                    Err(_) => Err(denied(Some(libc::EPERM))),
+                    ok => ok,
+                }
+            }
+            #[cfg(not(target_os = "linux"))]
             ThreadClass::Realtime {
                 period,
                 computation,
@@ -2216,6 +2252,54 @@ mod tests {
             })
             .expect("a sane time constraint");
             assert_eq!(ok.got(), Granted::Deadline);
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// Linux: the role API refuses the timing macOS refuses, before any scheduler call (no error code, as on macOS;
+    /// `--cfg mutant_linux_timing_unchecked` fails), and a valid request reports a grant or `EPERM`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_linux_role_api_refuses_invalid_timing_and_reports_eperm() {
+        std::thread::spawn(|| {
+            let ms = Duration::from_millis;
+            for bad in [
+                ThreadClass::Realtime {
+                    period: ms(10),
+                    computation: ms(20),
+                    constraint: ms(5),
+                },
+                ThreadClass::Realtime {
+                    period: Duration::ZERO,
+                    computation: ms(5),
+                    constraint: ms(10),
+                },
+            ] {
+                assert_eq!(
+                    promote_current(bad),
+                    Err(RoleDenied {
+                        class: bad,
+                        error: None
+                    })
+                );
+            }
+            assert!(!set_time_constraint(ms(10), ms(20), ms(5)));
+            let ok = ThreadClass::Realtime {
+                period: ms(10),
+                computation: ms(5),
+                constraint: ms(10),
+            };
+            match promote_current(ok) {
+                Ok(g) => assert_eq!(g.got(), Granted::Deadline),
+                Err(e) => assert_eq!(
+                    e,
+                    RoleDenied {
+                        class: ok,
+                        error: Some(libc::EPERM)
+                    }
+                ),
+            }
         })
         .join()
         .unwrap();

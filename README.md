@@ -211,7 +211,7 @@ the same section. A supervisor of a helper process uses `runecraft-ipc`: an unli
 | Part | macOS | Linux | Windows |
 |---|---|---|---|
 | Shared contracts | yes | yes, tested in CI | yes, compile-checked in CI |
-| Realtime safety | yes, used daily on Apple silicon | yes: memory locking, stack bounds and the flush-to-zero scope, tested in CI | code paths exist for memory locking, stack bounds and the flush-to-zero scope, and pass on a Windows machine; tested in CI |
+| Realtime safety | yes, used daily on Apple silicon | yes: memory locking, stack bounds, the flush-to-zero scope and the realtime thread grant (SCHED_FIFO, else RealtimeKit), tested in CI | code paths exist for memory locking, stack bounds and the flush-to-zero scope, and pass on a Windows machine; tested in CI |
 | Process isolation | yes: spawn, process-group kill, parent-death watch | spawn, process-group kill and parent-death watch, tested in CI; **no OS sandbox for the child yet** | spawn in a job object, an AppContainer sandbox with no capabilities, a named-pipe channel: code paths exist and pass on a Windows machine; tested in CI |
 | Doorbell (cross-process wake) | yes: a kernel wait on a shared word | **a 1 ms polling fallback** (`ring` does nothing, and `wait` polls the shared word every 1 ms until it changes or its timeout passes): correct, not low-latency | event objects, one per ring group: code paths exist and pass on a Windows machine; tested in CI |
 | Logging | yes | yes, tested in CI | pointer files for the current and previous log: code paths exist and pass on a Windows machine; tested in CI |

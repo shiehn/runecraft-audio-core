@@ -2,6 +2,21 @@
 
 Runecraft is pre-1.0: a minor release may change the public API. Each such change is listed here.
 
+## Unreleased
+
+### Added
+
+- Linux: `runecraft_rt::os::promote_current(ThreadClass::Realtime { .. })` (and `set_time_constraint`) grants a
+  realtime policy to the calling thread: SCHED_FIFO (reset on fork) directly where `RLIMIT_RTPRIO` allows it, else
+  SCHED_RR through RealtimeKit over the system bus, else denied with `RoleDenied { error: Some(EPERM) }`. It was
+  always denied on Linux. The timing is checked as on macOS and Windows (a zero period or computation, or a
+  computation over the constraint, is refused up front, `error: None`); `Granted::Deadline` on Linux means that
+  realtime policy, not a deadline. **The RealtimeKit path lowers the process-wide `RLIMIT_RTTIME`** (180 ms soft,
+  200 ms hard; only once the bus answers, and never restored): a realtime thread that runs that long without
+  blocking gets `SIGXCPU`, which kills the process by default. The whole RealtimeKit exchange ends within 2 s, a lower
+  priority is asked for only after an explicit refusal, and the reply reader is bounded and refuses malformed and
+  hostile replies. No public API change.
+
 ## 0.4.0
 
 ### Added
