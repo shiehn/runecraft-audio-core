@@ -523,6 +523,169 @@ pub fn open_dir(parent: BorrowedHandle<'_>, name: &str) -> Result<OwnedHandle> {
     )
 }
 
+/// `open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY)` on Windows: an absolute drive-letter path (`C:\...`, or
+/// `\\?\C:\...`) opened as a held folder one component at a time from the volume's root, each component by
+/// [`open_dir`], so a reparse point in ANY component is refused. A relative path, a UNC or device path, or a `..`
+/// component is refused before any open.
+pub fn open_dir_path_nofollow_any(path: &std::path::Path) -> Result<OwnedHandle> {
+    use std::os::windows::io::AsHandle;
+    use std::path::{Component, Prefix};
+    use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+    use windows_sys::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, OPEN_EXISTING,
+    };
+    let invalid = || Error::from_raw_os_error(ERROR_INVALID_NAME as i32);
+    let mut parts = path.components();
+    let drive = match (parts.next(), parts.next()) {
+        (Some(Component::Prefix(p)), Some(Component::RootDir)) => match p.kind() {
+            Prefix::Disk(d) | Prefix::VerbatimDisk(d) => d,
+            _ => return Err(invalid()),
+        },
+        _ => return Err(invalid()),
+    };
+    let rest: Vec<&str> = parts
+        .filter(|c| *c != Component::CurDir)
+        .filter(|c| !(cfg!(mutant_dirfd_path_dotdot) && *c == Component::ParentDir))
+        .map(|c| match c {
+            Component::Normal(n) => n.to_str().ok_or_else(invalid),
+            _ => Err(invalid()),
+        })
+        .collect::<Result<_>>()?;
+    let root: Vec<u16> = format!(r"\\?\{}:\", char::from(drive))
+        .encode_utf16()
+        .chain(Some(0))
+        .collect();
+    // SAFETY: a NUL-terminated path that outlives the call; no security attributes, no template.
+    let h = unsafe {
+        CreateFileW(
+            root.as_ptr(),
+            DIR_ACCESS,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            std::ptr::null(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            std::ptr::null_mut(),
+        )
+    };
+    if h == INVALID_HANDLE_VALUE {
+        return Err(Error::last_os_error());
+    }
+    // SAFETY: a fresh handle this call owns.
+    let mut cur = unsafe { OwnedHandle::from_raw_handle(h as RawHandle) };
+    for name in rest {
+        cur = open_dir(cur.as_handle(), name)?;
+    }
+    Ok(cur)
+}
+
+/// `unlinkat(dir, name, AT_REMOVEDIR)` on Windows: the empty folder `name` (a reparse point is refused, as unix
+/// refuses a link; a folder with anything in it is `DirectoryNotEmpty`), deleted with POSIX semantics.
+pub fn rmdir(dir: BorrowedHandle<'_>, name: &str) -> Result<()> {
+    let h = nt_open(
+        dir,
+        name,
+        DELETE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        FILE_OPEN,
+        FILE_DIRECTORY_FILE,
+    )?;
+    let info = FILE_DISPOSITION_INFO_EX {
+        Flags: FILE_DISPOSITION_FLAG_DELETE | FILE_DISPOSITION_FLAG_POSIX_SEMANTICS,
+    };
+    // SAFETY: our handle and a live structure of its size.
+    if unsafe {
+        SetFileInformationByHandle(
+            raw(&h),
+            FileDispositionInfoEx,
+            (&info as *const FILE_DISPOSITION_INFO_EX).cast(),
+            size_of::<FILE_DISPOSITION_INFO_EX>() as u32,
+        )
+    } == 0
+    {
+        return Err(Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// A 128-bit file id as a 64-bit inode: refused when it does not fit (ReFS), never folded, so two files never share
+/// an identity.
+fn narrow(id: [u8; 16]) -> Result<u64> {
+    let id = u128::from_le_bytes(id);
+    if id >> 64 != 0 && !cfg!(mutant_dirfd_id_folded) {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            "a file id wider than 64 bits is not an identity this floor holds",
+        ));
+    }
+    Ok(id as u64)
+}
+
+fn id_of(h: HANDLE) -> Result<(u64, u64)> {
+    use windows_sys::Win32::Storage::FileSystem::{FILE_ID_INFO, FileIdInfo};
+    // SAFETY: an all-zero FILE_ID_INFO is a valid out-parameter.
+    let mut info: FILE_ID_INFO = unsafe { std::mem::zeroed() };
+    // SAFETY: an open handle and a live structure of its size.
+    if unsafe {
+        GetFileInformationByHandleEx(
+            h,
+            FileIdInfo,
+            (&mut info as *mut FILE_ID_INFO).cast(),
+            size_of::<FILE_ID_INFO>() as u32,
+        )
+    } == 0
+    {
+        return Err(Error::last_os_error());
+    }
+    Ok((info.VolumeSerialNumber, narrow(info.FileId.Identifier)?))
+}
+
+/// `fstat(fd)`'s `(st_dev, st_ino)` on Windows: the volume serial and the file id (`FileIdInfo`) of an open file or
+/// folder, its identity.
+pub fn id(fd: BorrowedHandle<'_>) -> Result<(u64, u64)> {
+    id_of(fd.as_raw_handle() as HANDLE)
+}
+
+/// What `name` is in `dir`, by identity, not following a reparse point: `(dev, ino, is_dir, is_link)` as [`id`] gives
+/// them; `None` when absent. A reparse point (a junction, a symbolic link) is a link and never a folder, as unix's
+/// `S_IFLNK`.
+pub fn stat_id(dir: BorrowedHandle<'_>, name: &str) -> Result<Option<(u64, u64, bool, bool)>> {
+    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
+    let h = match nt_open_as(
+        dir,
+        name,
+        0,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        FILE_OPEN,
+        0,
+        true,
+    ) {
+        Ok(h) => h,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let (dev, ino) = id_of(raw(&h))?;
+    let attrs = basic(raw(&h))?.FileAttributes;
+    let link = attrs & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+    Ok(Some((
+        dev,
+        ino,
+        attrs & FILE_ATTRIBUTE_DIRECTORY != 0 && !link,
+        link,
+    )))
+}
+
+/// `rename` from one held folder to another that never replaces (the unix `RENAME_EXCL` / `RENAME_NOREPLACE`):
+/// `FileRenameInformationEx` (POSIX semantics) with `RootDirectory` = `to_dir`; `from` is opened without following a
+/// link.
+pub fn rename_excl_between(
+    from_dir: BorrowedHandle<'_>,
+    from: &str,
+    to_dir: BorrowedHandle<'_>,
+    to: &str,
+) -> Result<()> {
+    windows::rename_between_io(from_dir, from, to_dir, to, false)
+}
+
 /// The bytes the caller may still use on the volume of the held folder.
 pub fn free_bytes(dir: BorrowedHandle<'_>) -> Option<u64> {
     let mut path = vec![0u16; 1024];
@@ -1064,7 +1227,7 @@ pub mod windows {
         rename_between_io(dir, from, to_dir, to, replace).map_err(typed)
     }
 
-    fn rename_between_io(
+    pub(super) fn rename_between_io(
         dir: BorrowedHandle<'_>,
         from: &str,
         to_dir: BorrowedHandle<'_>,
@@ -1281,6 +1444,132 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let (h, _) = crate::process::windows::resolve_explicit_dir(&d).unwrap();
         (d, h)
+    }
+
+    #[test]
+    fn identity_is_read_by_handle_and_by_name_alike_and_a_reparse_point_is_a_link() {
+        let (d, h) = held("ident");
+        let dir = h.as_handle();
+        drop(create_excl(dir, "f.wav", 0o600).unwrap());
+        mkdir(dir, "sub", 0o700).unwrap();
+        let f = open_read(dir, "f.wav").unwrap();
+        let (dev, ino) = id(f.as_handle()).unwrap();
+        assert_eq!(
+            stat_id(dir, "f.wav").unwrap(),
+            Some((dev, ino, false, false))
+        );
+        let sub = open_dir(dir, "sub").unwrap();
+        let (sdev, sino) = id(sub.as_handle()).unwrap();
+        assert_eq!(
+            stat_id(dir, "sub").unwrap(),
+            Some((sdev, sino, true, false))
+        );
+        assert_ne!(ino, sino);
+        assert_eq!(stat_id(dir, "absent").unwrap(), None);
+        let outside = held("ident-target").0;
+        let st = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(d.join("planted"))
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(st.status.success(), "{st:?}");
+        let (_, _, is_dir, is_link) = stat_id(dir, "planted").unwrap().unwrap();
+        assert!(is_link && !is_dir, "a junction is a link, never a folder");
+    }
+
+    /// A 64-bit id is an inode; a wider one is refused, never folded. `--cfg mutant_dirfd_id_folded` must fail this.
+    #[test]
+    fn a_file_id_wider_than_64_bits_is_refused() {
+        let mut id = [0u8; 16];
+        id[..8].copy_from_slice(&0x1234_5678_9abc_def0u64.to_le_bytes());
+        assert_eq!(narrow(id).unwrap(), 0x1234_5678_9abc_def0);
+        id[8] = 1;
+        assert_eq!(narrow(id).unwrap_err().kind(), ErrorKind::Unsupported);
+    }
+
+    #[test]
+    fn rmdir_removes_an_empty_folder_only() {
+        let (d, h) = held("rmdir");
+        let dir = h.as_handle();
+        mkdir(dir, "empty", 0o700).unwrap();
+        rmdir(dir, "empty").unwrap();
+        assert_eq!(stat_id(dir, "empty").unwrap(), None);
+        mkdir(dir, "full", 0o700).unwrap();
+        drop(create_excl(open_dir(dir, "full").unwrap().as_handle(), "x", 0o600).unwrap());
+        assert_eq!(
+            rmdir(dir, "full").unwrap_err().kind(),
+            ErrorKind::DirectoryNotEmpty
+        );
+        drop(create_excl(dir, "file", 0o600).unwrap());
+        assert!(rmdir(dir, "file").is_err(), "a file is not a folder");
+        let outside = held("rmdir-target").0;
+        std::fs::write(outside.join("keep"), b"x").unwrap();
+        let st = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(d.join("planted"))
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(st.status.success(), "{st:?}");
+        assert!(rmdir(dir, "planted").is_err(), "a junction is refused");
+        assert!(outside.join("keep").exists());
+    }
+
+    #[test]
+    fn rename_excl_between_moves_across_held_folders_and_never_replaces() {
+        let (_d, h) = held("rxb");
+        let dir = h.as_handle();
+        mkdir(dir, "a", 0o700).unwrap();
+        mkdir(dir, "b", 0o700).unwrap();
+        let (a, b) = (open_dir(dir, "a").unwrap(), open_dir(dir, "b").unwrap());
+        drop(create_excl(a.as_handle(), "take.wav", 0o600).unwrap());
+        drop(create_excl(a.as_handle(), "second.wav", 0o600).unwrap());
+        rename_excl_between(a.as_handle(), "take.wav", b.as_handle(), "take.wav").unwrap();
+        assert_eq!(stat_id(a.as_handle(), "take.wav").unwrap(), None);
+        assert!(stat_id(b.as_handle(), "take.wav").unwrap().is_some());
+        assert!(
+            rename_excl_between(a.as_handle(), "second.wav", b.as_handle(), "take.wav").is_err()
+        );
+        assert!(
+            stat_id(a.as_handle(), "second.wav").unwrap().is_some(),
+            "the source stays"
+        );
+    }
+
+    /// The whole path is walked handle by handle from the root: a junction in any component, a `..`, a relative or
+    /// UNC path are refused. `--cfg mutant_dirfd_path_dotdot` must fail this.
+    #[test]
+    fn a_path_opens_only_with_no_link_in_any_component() {
+        let (d, h) = held("path");
+        let held_id = id(h.as_handle()).unwrap();
+        assert_eq!(
+            id(open_dir_path_nofollow_any(&d).unwrap().as_handle()).unwrap(),
+            held_id
+        );
+        let verbatim = std::path::PathBuf::from(format!(r"\\?\{}", d.display()));
+        assert_eq!(
+            id(open_dir_path_nofollow_any(&verbatim).unwrap().as_handle()).unwrap(),
+            held_id
+        );
+        let outside = held("path-target").0;
+        std::fs::create_dir_all(outside.join("inner")).unwrap();
+        let st = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(d.join("planted"))
+            .arg(&outside)
+            .output()
+            .unwrap();
+        assert!(st.status.success(), "{st:?}");
+        assert!(open_dir_path_nofollow_any(&d.join("planted").join("inner")).is_err());
+        std::fs::create_dir_all(d.join("sub")).unwrap();
+        assert!(open_dir_path_nofollow_any(&d.join("sub")).is_ok());
+        assert!(
+            open_dir_path_nofollow_any(&d.join("sub").join("..")).is_err(),
+            "a `..` is refused"
+        );
+        assert!(open_dir_path_nofollow_any(std::path::Path::new(r"relative\dir")).is_err());
+        assert!(open_dir_path_nofollow_any(std::path::Path::new(r"\\server\share\dir")).is_err());
     }
 
     #[test]
