@@ -11,7 +11,7 @@ use crate::Event;
 use crate::Level;
 use runecraft_rt::handoff::{Consumer, Producer};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering, fence};
 
 /// One realtime record: exactly 64 bytes, `Copy`, no pointer; the contract's
 /// [`runecraft_contracts::log::RtEvent`] (`code` a row of the event table, `corr` [`crate::corr_hash`] of the id).
@@ -132,12 +132,52 @@ impl RtReader {
     pub fn producer_gone(&self) -> bool {
         Arc::strong_count(&self.shared) == 1
     }
+
+    /// A drain that also says whether it was the ring's last: true only when the realtime end was already gone before
+    /// the drain began, so the drain saw every record it published. Asking after the drain instead would forget the
+    /// records the realtime end published between the two (it can push and drop while the drain runs).
+    pub fn drain_last(&mut self, f: impl FnMut(&RtRecord)) -> (usize, bool) {
+        let gone = self.producer_gone();
+        if gone {
+            // Pairs with the release decrement in the realtime end's Arc drop: every push made before that drop is
+            // visible to the drain below.
+            fence(Ordering::Acquire);
+        }
+        (self.drain(f), gone)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::example_vocab::{EVENTS, code};
+
+    #[test]
+    fn a_ring_is_last_only_when_its_producer_left_before_the_drain() {
+        let _g = crate::TEST_LEVELS.lock().unwrap_or_else(|e| e.into_inner());
+        crate::store_levels(crate::uniform(Level::Trace));
+        let (log, mut rd) = rt_pair(&EVENTS, "t", 8);
+        let mut log = Some(log);
+        log.as_mut()
+            .unwrap()
+            .event(code::RT_TEST, 0, [1, 0, 0, 0, 0]);
+        // While this drain runs, the realtime end publishes one more record and leaves.
+        let mut seen = Vec::new();
+        let (n, last) = rd.drain_last(|r| {
+            seen.push(r.a[0]);
+            if let Some(mut l) = log.take() {
+                l.event(code::RT_TEST, 0, [2, 0, 0, 0, 0]);
+            }
+        });
+        assert!(
+            n >= 1 && !last,
+            "the producer was still there when the drain began: not the last drain"
+        );
+        // The next drain is the last one, and it carries the record published during the previous drain.
+        let (_, last) = rd.drain_last(|r| seen.push(r.a[0]));
+        assert!(last);
+        assert_eq!(seen, vec![1, 2]);
+    }
 
     #[test]
     fn a_full_ring_drops_and_counts_and_never_blocks() {

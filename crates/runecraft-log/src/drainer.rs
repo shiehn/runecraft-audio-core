@@ -994,9 +994,12 @@ impl Drainer {
         let now_mono = mono_ns();
         let mut rings = std::mem::take(&mut self.rings);
         let mut scratch: Vec<RtRecord> = Vec::new();
+        let mut last = Vec::with_capacity(rings.len());
         for r in &mut rings {
             scratch.clear();
-            r.drain(|x| scratch.push(*x));
+            // Whether this is the ring's last drain is decided before it (RtReader::drain_last).
+            let (_, gone) = r.drain_last(|x| scratch.push(*x));
+            last.push(gone);
             for x in &scratch {
                 self.rt(r.thread, x, now_wall, now_mono);
             }
@@ -1006,8 +1009,9 @@ impl Drainer {
                 note_drop(&mut self.drops_pending, r.thread, d);
             }
         }
-        // A ring whose realtime end is gone is forgotten after its last drain (the drain above).
-        rings.retain(|r| !r.producer_gone());
+        // A ring whose realtime end was gone before the drain above is forgotten: that drain was its last.
+        let mut last = last.into_iter();
+        rings.retain(|_| !last.next().unwrap_or(false));
         self.rings = rings;
     }
 
