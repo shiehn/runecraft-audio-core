@@ -81,6 +81,7 @@ pub use runecraft_core::handoff::{
     Producer, Publisher, Settled, Taken, Taker, mailbox, ring,
 };
 
+#[cfg(not(loom))]
 use std::ptr;
 
 #[cfg(loom)]
