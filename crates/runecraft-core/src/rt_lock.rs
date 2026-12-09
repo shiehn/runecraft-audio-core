@@ -116,7 +116,7 @@ impl<T> WiredLock<T> {
     /// A non-realtime caller's wait: spin, then yield between tries. Never on a realtime thread (debug-asserted).
     pub fn lock(&self) -> WiredLockGuard<'_, T> {
         debug_assert!(
-            !crate::alloc_guard::on_realtime_thread() || cfg!(mutant_rt_lock_blocks),
+            !crate::scope::on_realtime_thread() || cfg!(mutant_rt_lock_blocks),
             "WiredLock::lock on a realtime thread: the realtime side only try_locks"
         );
         loop {
@@ -216,6 +216,3 @@ impl<T: std::fmt::Debug> std::fmt::Debug for WiredLockGuard<'_, T> {
         f.debug_tuple("WiredLockGuard").field(&**self).finish()
     }
 }
-
-#[cfg(not(loom))]
-impl<T: crate::arena::RtMem> crate::arena::RtMem for WiredLock<T> {}

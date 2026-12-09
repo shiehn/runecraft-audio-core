@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/runecraft-contracts", "crates/runecraft-rt", "crates/runecraft-ipc", "crates/runecraft-log"]
+members = ["crates/runecraft-contracts", "crates/runecraft-core", "crates/runecraft-rt", "crates/runecraft-ipc", "crates/runecraft-log"]
 
 [workspace.package]
 version = "0.4.0"
@@ -12,6 +12,7 @@ publish = false
 
 [workspace.dependencies]
 runecraft-contracts = { path = "crates/runecraft-contracts" }
+runecraft-core = { path = "crates/runecraft-core" }
 runecraft-rt = { path = "crates/runecraft-rt" }
 runecraft-ipc = { path = "crates/runecraft-ipc" }
 runecraft-log = { path = "crates/runecraft-log" }

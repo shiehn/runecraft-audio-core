@@ -1,0 +1,79 @@
+//! Which threads are running realtime code: the marker the audio callback sets, and what reads it. The allocation guard in
+//! `runecraft-rt` uses it to catch an allocation inside the callback. One thread-local flag; no operating-system call.
+
+use std::cell::Cell;
+
+thread_local! {
+    static IN_REALTIME: Cell<bool> = const { Cell::new(false) };
+    /// This thread has run [`prime_thread`].
+    static PRIMED: Cell<bool> = const { Cell::new(false) };
+    /// [`leave_realtime_for_unwind`] ran on this thread and the outermost [`RealtimeScope`] has not ended
+    /// yet: the thread is still a realtime thread, unwinding.
+    static RT_UNWINDING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Marks the current thread as running realtime code until dropped (the audio callback wraps its body in one).
+pub struct RealtimeScope {
+    was: bool,
+}
+
+impl RealtimeScope {
+    /// Enters the scope on this thread (nested scopes restore the outer state on drop).
+    pub fn enter() -> RealtimeScope {
+        let was = IN_REALTIME.with(|f| f.replace(true));
+        RealtimeScope { was }
+    }
+}
+
+impl Drop for RealtimeScope {
+    fn drop(&mut self) {
+        IN_REALTIME.with(|f| f.set(self.was));
+        if !self.was {
+            // The outermost scope ended: an unwind out of it (if any) has left the realtime code.
+            let _ = RT_UNWINDING.try_with(|f| f.set(false));
+        }
+    }
+}
+
+/// Touches every thread-local the realtime path reads ([`RealtimeScope`]'s flag, this marker) on the calling thread,
+/// outside any realtime scope. On a thread the process did not create (the HAL's IO thread), the first touch of a
+/// thread-local is dyld's TLV bootstrap, which allocates with the system `malloc`; a priming call takes it, so the
+/// callback window itself never does. Idempotent.
+pub fn prime_thread() {
+    let _ = IN_REALTIME.try_with(|f| f.get());
+    let _ = RT_UNWINDING.try_with(|f| f.get());
+    let _ = PRIMED.try_with(|p| p.set(true));
+}
+
+/// Whether [`prime_thread`] has run on this thread. Its first call on a new thread is itself the TLV touch, so call it
+/// only outside the realtime scope (the IOProc checks it before it enters the scope).
+pub fn thread_primed() -> bool {
+    PRIMED.try_with(|p| p.get()).unwrap_or(false)
+}
+
+/// Whether this thread is inside a [`RealtimeScope`] now (false during thread teardown).
+pub fn in_realtime() -> bool {
+    IN_REALTIME.try_with(|f| f.get()).unwrap_or(false)
+}
+
+/// Whether this thread is running realtime code: inside a [`RealtimeScope`] ([`in_realtime`]), or
+/// unwinding out of one after the crash log's hook called [`leave_realtime_for_unwind`] (which clears
+/// [`in_realtime`] so the unwind's own allocations pass N1's guard, but leaves the thread a realtime thread until the
+/// outermost scope ends). The arena's handles read it in `Drop`: on such a thread a block goes to the orphan ring,
+/// never to the free list (`runecraft-rt`'s arena).
+pub fn on_realtime_thread() -> bool {
+    in_realtime() || RT_UNWINDING.try_with(|f| f.get()).unwrap_or(false)
+}
+
+/// Ends this thread's realtime scope for the
+/// rest of an unwind: the crash log's panic hook calls it on a realtime thread (after its one `write(2)` and its count)
+/// and returns, so the unwind's own allocations (the payload's box) reach the callback boundary's `catch_unwind` (the
+/// HAL trampoline, the dummy device) instead of N1's abort. The block then plays silence. The enclosing
+/// [`RealtimeScope`]'s drop restores the flag it found, as always.
+pub fn leave_realtime_for_unwind() {
+    let _ = IN_REALTIME.try_with(|f| {
+        if f.replace(false) {
+            let _ = RT_UNWINDING.try_with(|u| u.set(true));
+        }
+    });
+}

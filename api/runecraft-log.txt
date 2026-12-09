@@ -181,6 +181,7 @@ pub fn runecraft_log::RtLog::drops(&self) -> u64
 pub fn runecraft_log::RtLog::event(&mut self, code: u16, corr: u64, a: [u64; 5])
 pub fn runecraft_log::RtLog::new(thread: &'static str) -> core::option::Option<runecraft_log::rt::RtLog>
 pub fn runecraft_log::RtReader::drain(&mut self, f: impl core::ops::function::FnMut(&runecraft_contracts::log::RtEvent)) -> usize
+pub fn runecraft_log::RtReader::drain_last(&mut self, f: impl core::ops::function::FnMut(&runecraft_contracts::log::RtEvent)) -> (usize, bool)
 pub fn runecraft_log::RtReader::new_drops(&mut self) -> u64
 pub fn runecraft_log::RtReader::producer_gone(&self) -> bool
 pub fn runecraft_log::Value::hashed(s: &str) -> runecraft_log::Value

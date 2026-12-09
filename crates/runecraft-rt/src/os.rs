@@ -333,17 +333,8 @@ pub fn available_memory() -> Option<u64> {
 // tests (this crate's and the host application's prefault tests, and in a release build its unwired-fallback test: the
 // fallback's first block) must fail under it. The `faults_*` seams below are the tests' instrument; they are never gated by the mutation.
 
-/// The stride of the prefault helpers: the smallest page size of the targets (4 KiB; arm64 macOS pages are 16 KiB, so
-/// each of those is stored to four times, still one fault).
-pub const PREFAULT_STRIDE: usize = 4096;
-
-/// The element indices a stride walk over `len` elements of `size` bytes stores to: one per [`PREFAULT_STRIDE`] bytes,
-/// and the last element (so a partial last page is touched too).
-pub(crate) fn prefault_points(len: usize, size: usize) -> impl Iterator<Item = usize> {
-    let step = (PREFAULT_STRIDE / size.max(1)).max(1);
-    let last = len.checked_sub(1).filter(|l| l % step != 0);
-    (0..len).step_by(step).chain(last)
-}
+pub use runecraft_core::prefault::PREFAULT_STRIDE;
+use runecraft_core::prefault::prefault_points;
 
 /// Makes every page of `buf` resident and writable on the calling thread: a volatile store of `value` once every
 /// [`PREFAULT_STRIDE`] bytes and at the last element. Only for a buffer whose elements all hold `value` already (a
@@ -395,21 +386,8 @@ pub fn prefault_spare<T>(v: &mut Vec<T>) {
     unsafe { prefault_raw(spare.as_mut_ptr().cast::<u8>(), bytes) };
 }
 
-/// A volatile zero byte once a stride and at the last byte of `[p, p + len)`.
-///
-/// # Safety
-/// `[p, p + len)` is writable memory the caller owns for the call, in which a zero byte is valid anywhere (plain
-/// bytes, `MaybeUninit` storage, or a fresh zero-filled mapping nobody else reads yet).
 #[doc(hidden)]
-pub unsafe fn prefault_raw(p: *mut u8, len: usize) {
-    if cfg!(mutant_no_prefault) {
-        return;
-    }
-    for i in prefault_points(len, 1) {
-        // SAFETY: forwarded: i < len, inside the caller's writable range, and 0 is a valid byte there.
-        unsafe { std::ptr::write_volatile(p.add(i), 0u8) };
-    }
-}
+pub use runecraft_core::prefault::prefault_raw;
 
 /// *(Test seam)* The minor faults (process-wide, [`minor_faults`]) taken by one volatile store of `value` every
 /// 4 KiB of `buf` and at its last element: what the callback's first writes into a fresh buffer would take. Never

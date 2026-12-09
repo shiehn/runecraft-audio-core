@@ -86,6 +86,7 @@ size, count and age caps.
 | Crate | What it holds |
 |---|---|
 | [`runecraft-contracts`](crates/runecraft-contracts/README.md) | part 1: the log's levels, areas, records, realtime event layout and sink trait; the state digest trait. No dependencies, no unsafe code |
+| [`runecraft-core`](crates/runecraft-core/README.md) | the portable half of part 2: the handoffs, the one-word lock, the realtime-thread marker, the floating-point scopes. It makes no operating-system call and has no dependencies. `runecraft-rt` re-exports it |
 | [`runecraft-rt`](crates/runecraft-rt/README.md) | part 2: the allocation guard, the wired arena, the handoffs, the one-word lock, the floating-point scopes, the host clock, the thread and memory calls, the stderr writer |
 | [`runecraft-ipc`](crates/runecraft-ipc/README.md) | part 3: shared memory, the doorbell and waits, child processes and groups, the control channel, peer credentials, the instance id, folder-descriptor file calls, SHA-256 |
 | [`runecraft-log`](crates/runecraft-log/README.md) | part 4: the realtime-safe diagnostic log, built on the other three |

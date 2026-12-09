@@ -1,0 +1,6 @@
+# This code runs on the audio callback: nothing here writes to stderr or stdout.
+allow-print-in-tests = true
+disallowed-methods = [
+    { path = "std::io::stderr", reason = "it locks and writes" },
+    { path = "std::io::stdout", reason = "it locks and writes" },
+]

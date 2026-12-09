@@ -209,6 +209,13 @@ name = "runecraft-contracts"
 version = "0.4.0"
 
 [[package]]
+name = "runecraft-core"
+version = "0.4.0"
+dependencies = [
+ "loom",
+]
+
+[[package]]
 name = "runecraft-ipc"
 version = "0.4.0"
 dependencies = [
@@ -236,6 +243,7 @@ version = "0.4.0"
 dependencies = [
  "libc",
  "loom",
+ "runecraft-core",
  "runecraft-rt",
  "windows-sys",
 ]

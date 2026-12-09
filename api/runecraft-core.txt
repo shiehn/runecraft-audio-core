@@ -1,0 +1,158 @@
+# The public API of runecraft-core (tools/public-api.py; rustdoc JSON format_version 61, target aarch64-apple-darwin).
+# Regenerate: tools/public-api.py gen runecraft-core; check: tools/public-api.py check.
+#[doc(hidden)] pub unsafe fn runecraft_core::prefault::prefault_raw(p: *mut u8, len: usize)
+impl !core::marker::Send for runecraft_core::fpu::FzScope
+impl !core::marker::Sync for runecraft_core::fpu::FzScope
+impl core::clone::Clone for runecraft_core::handoff::Owner
+impl core::clone::TrivialClone for runecraft_core::handoff::Owner
+impl core::cmp::Eq for runecraft_core::handoff::DropListFull
+impl core::cmp::Eq for runecraft_core::handoff::Late
+impl core::cmp::Eq for runecraft_core::handoff::Owner
+impl core::cmp::PartialEq for runecraft_core::handoff::DropListFull
+impl core::cmp::PartialEq for runecraft_core::handoff::Late
+impl core::cmp::PartialEq for runecraft_core::handoff::Owner
+impl core::fmt::Debug for runecraft_core::handoff::DropListFull
+impl core::fmt::Debug for runecraft_core::handoff::Late
+impl core::fmt::Debug for runecraft_core::handoff::Owner
+impl core::marker::Copy for runecraft_core::handoff::Owner
+impl core::marker::Send for runecraft_core::handoff::DropListFull
+impl core::marker::Send for runecraft_core::handoff::Late
+impl core::marker::Send for runecraft_core::handoff::Owner
+impl core::marker::Send for runecraft_core::scope::RealtimeScope
+impl core::marker::Sync for runecraft_core::handoff::DropListFull
+impl core::marker::Sync for runecraft_core::handoff::Late
+impl core::marker::Sync for runecraft_core::handoff::Owner
+impl core::marker::Sync for runecraft_core::scope::RealtimeScope
+impl core::ops::drop::Drop for runecraft_core::fpu::FzScope
+impl core::ops::drop::Drop for runecraft_core::scope::RealtimeScope
+impl<'a, H, P> !core::marker::Send for runecraft_core::handoff::Peek<'a, H, P>
+impl<'a, H, P> !core::marker::Sync for runecraft_core::handoff::Peek<'a, H, P>
+impl<'a, T> !core::marker::Send for runecraft_core::handoff::CycleGuard<'a, T>
+impl<'a, T> !core::marker::Sync for runecraft_core::handoff::CycleGuard<'a, T>
+impl<'a, T> !core::marker::Sync for runecraft_core::handoff::Drain<'a, T>
+impl<'a, T> core::marker::Send for runecraft_core::handoff::Drain<'a, T> where &'a mut runecraft_core::handoff::Consumer<T>: core::marker::Send
+impl<'a, T> core::marker::Send for runecraft_core::rt_lock::WiredLockGuard<'a, T> where &'a runecraft_core::rt_lock::WiredLock<T>: core::marker::Send
+impl<'a, T> core::marker::Sync for runecraft_core::rt_lock::WiredLockGuard<'a, T> where &'a runecraft_core::rt_lock::WiredLock<T>: core::marker::Sync
+impl<H, P> !core::marker::Sync for runecraft_core::handoff::Parcel<H, P>
+impl<H, P> !core::marker::Sync for runecraft_core::handoff::Publisher<H, P>
+impl<H, P> !core::marker::Sync for runecraft_core::handoff::Taken<H, P>
+impl<H, P> core::marker::Send for runecraft_core::handoff::Parcel<H, P> where H: core::marker::Send, UnsafeCell<core::option::Option<P>>: core::marker::Send
+impl<H, P> core::marker::Send for runecraft_core::handoff::Settled<H, P> where H: core::marker::Send, P: core::marker::Send
+impl<H, P> core::marker::Send for runecraft_core::handoff::Taken<H, P> where alloc::boxed::Box<runecraft_core::handoff::Parcel<H, P>>: core::marker::Send
+impl<H, P> core::marker::Send for runecraft_core::handoff::Taker<H, P> where alloc::rcs::arc::Arc<MailboxShared<H, P>>: core::marker::Send
+impl<H, P> core::marker::Sync for runecraft_core::handoff::Settled<H, P> where H: core::marker::Sync, P: core::marker::Sync
+impl<H, P> core::marker::Sync for runecraft_core::handoff::Taker<H, P> where alloc::rcs::arc::Arc<MailboxShared<H, P>>: core::marker::Sync
+impl<H, P> core::ops::drop::Drop for runecraft_core::handoff::Publisher<H, P>
+impl<H: core::marker::Send + core::marker::Sync, P: core::marker::Send> core::marker::Send for runecraft_core::handoff::Publisher<H, P>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_core::rt_lock::WiredLock<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for runecraft_core::rt_lock::WiredLockGuard<'_, T>
+impl<T: core::marker::Send> core::iter::traits::iterator::Iterator for runecraft_core::handoff::Drain<'_, T>
+impl<T: core::marker::Send> core::marker::Send for runecraft_core::handoff::Exclusive<T>
+impl<T: core::marker::Send> core::marker::Send for runecraft_core::rt_lock::WiredLock<T>
+impl<T: core::marker::Send> core::marker::Sync for runecraft_core::handoff::Exclusive<T>
+impl<T: core::marker::Send> core::marker::Sync for runecraft_core::rt_lock::WiredLock<T>
+impl<T: core::marker::Send> core::ops::drop::Drop for runecraft_core::handoff::Drain<'_, T>
+impl<T> !core::marker::Sync for runecraft_core::handoff::Consumer<T>
+impl<T> !core::marker::Sync for runecraft_core::handoff::Producer<T>
+impl<T> core::marker::Send for runecraft_core::handoff::Consumer<T> where alloc::rcs::arc::Arc<RingShared<T>>: core::marker::Send
+impl<T> core::marker::Send for runecraft_core::handoff::ControlGuard<T> where alloc::rcs::arc::Arc<runecraft_core::handoff::Exclusive<T>>: core::marker::Send
+impl<T> core::marker::Send for runecraft_core::handoff::Producer<T> where alloc::rcs::arc::Arc<RingShared<T>>: core::marker::Send
+impl<T> core::marker::Sync for runecraft_core::handoff::ControlGuard<T> where alloc::rcs::arc::Arc<runecraft_core::handoff::Exclusive<T>>: core::marker::Sync
+impl<T> core::ops::deref::Deref for runecraft_core::rt_lock::WiredLockGuard<'_, T>
+impl<T> core::ops::deref::DerefMut for runecraft_core::rt_lock::WiredLockGuard<'_, T>
+impl<T> core::ops::drop::Drop for runecraft_core::handoff::Consumer<T>
+impl<T> core::ops::drop::Drop for runecraft_core::handoff::ControlGuard<T>
+impl<T> core::ops::drop::Drop for runecraft_core::handoff::CycleGuard<'_, T>
+impl<T> core::ops::drop::Drop for runecraft_core::rt_lock::WiredLockGuard<'_, T>
+pub const runecraft_core::fpu::ACTIVE: bool = true
+pub const runecraft_core::fpu::AH: u64 = _
+pub const runecraft_core::fpu::FIZ: u64 = _
+pub const runecraft_core::fpu::FZ: u64 = _
+pub const runecraft_core::fpu::MASK: u64 = _
+pub const runecraft_core::fpu::RMODE: u64 = _
+pub const runecraft_core::prefault::PREFAULT_STRIDE: usize = 4096
+pub enum runecraft_core::handoff::Owner
+pub enum runecraft_core::handoff::Settled<H, P>
+pub fn runecraft_core::fpu::FzScope::debug_assert_mode(&self)
+pub fn runecraft_core::fpu::FzScope::enter() -> runecraft_core::fpu::FzScope
+pub fn runecraft_core::fpu::FzScope::saved(&self) -> u64
+pub fn runecraft_core::fpu::exp10(x: f64) -> f64
+pub fn runecraft_core::fpu::exp10f(x: f32) -> f32
+pub fn runecraft_core::fpu::fpcr() -> u64
+pub fn runecraft_core::fpu::with_fz<R>(f: impl core::ops::function::FnOnce() -> R) -> R
+pub fn runecraft_core::handoff::Consumer::drain(&mut self) -> runecraft_core::handoff::Drain<'_, T>
+pub fn runecraft_core::handoff::Consumer::pop(&mut self) -> core::option::Option<T>
+pub fn runecraft_core::handoff::ControlGuard::with<R>(&mut self, f: impl core::ops::function::FnOnce(&mut T) -> R) -> R
+pub fn runecraft_core::handoff::CycleGuard::with<R>(&mut self, f: impl core::ops::function::FnOnce(&mut T) -> R) -> R
+pub fn runecraft_core::handoff::Exclusive::claim(this: &alloc::rcs::arc::Arc<Self>) -> core::option::Option<runecraft_core::handoff::ControlGuard<T>>
+pub fn runecraft_core::handoff::Exclusive::enter(&self) -> core::result::Result<runecraft_core::handoff::CycleGuard<'_, T>, runecraft_core::handoff::Late>
+pub fn runecraft_core::handoff::Exclusive::into_inner(self) -> T
+pub fn runecraft_core::handoff::Exclusive::late_calls(&self) -> u64
+pub fn runecraft_core::handoff::Exclusive::new(value: T) -> runecraft_core::handoff::Exclusive<T>
+pub fn runecraft_core::handoff::Exclusive::new_shared(value: T) -> alloc::rcs::arc::Arc<runecraft_core::handoff::Exclusive<T>>
+pub fn runecraft_core::handoff::Exclusive::owner(&self) -> runecraft_core::handoff::Owner
+pub fn runecraft_core::handoff::Peek::header(&self) -> &H
+pub fn runecraft_core::handoff::Peek::take(self) -> core::option::Option<runecraft_core::handoff::Taken<H, P>>
+pub fn runecraft_core::handoff::Producer::capacity(&self) -> usize
+pub fn runecraft_core::handoff::Producer::has_room(&mut self) -> bool
+pub fn runecraft_core::handoff::Producer::push(&mut self, v: T) -> core::result::Result<(), T>
+pub fn runecraft_core::handoff::Producer::push_all(&mut self, vs: &[T]) -> bool where T: core::marker::Copy
+pub fn runecraft_core::handoff::Publisher::clear_drop_list<T>(&mut self, _proof: &runecraft_core::handoff::ControlGuard<T>)
+pub fn runecraft_core::handoff::Publisher::drop_list_full(&self) -> bool
+pub fn runecraft_core::handoff::Publisher::drop_list_len(&self) -> usize
+pub fn runecraft_core::handoff::Publisher::epoch(&self) -> u64
+pub fn runecraft_core::handoff::Publisher::outstanding(&self) -> bool
+pub fn runecraft_core::handoff::Publisher::poll_adopted(&mut self) -> bool
+pub fn runecraft_core::handoff::Publisher::publish(&mut self, header: H, payload: P)
+pub fn runecraft_core::handoff::Publisher::reclaim(&mut self) -> usize
+pub fn runecraft_core::handoff::Publisher::settle(&mut self) -> core::result::Result<runecraft_core::handoff::Settled<H, P>, runecraft_core::handoff::DropListFull>
+pub fn runecraft_core::handoff::Taken::adopt_directly(header: H, payload: P) -> runecraft_core::handoff::Taken<H, P>
+pub fn runecraft_core::handoff::Taken::header(&self) -> &H
+pub fn runecraft_core::handoff::Taken::into_parts(self) -> (H, P)
+pub fn runecraft_core::handoff::Taken::payload(&self) -> &P
+pub fn runecraft_core::handoff::Taken::payload_mut(&mut self) -> &mut P
+pub fn runecraft_core::handoff::Taker::end_cycle(&mut self)
+pub fn runecraft_core::handoff::Taker::peek(&mut self) -> core::option::Option<runecraft_core::handoff::Peek<'_, H, P>>
+pub fn runecraft_core::handoff::mailbox<H: core::marker::Send + core::marker::Sync, P: core::marker::Send>(drop_list_cap: usize) -> (runecraft_core::handoff::Publisher<H, P>, runecraft_core::handoff::Taker<H, P>)
+pub fn runecraft_core::handoff::ring<T: core::marker::Send>(capacity: usize) -> (runecraft_core::handoff::Producer<T>, runecraft_core::handoff::Consumer<T>)
+pub fn runecraft_core::prefault::prefault_points(len: usize, size: usize) -> impl core::iter::traits::iterator::Iterator<Item = usize>
+pub fn runecraft_core::rt_lock::WiredLock::get_mut(&mut self) -> &mut T
+pub fn runecraft_core::rt_lock::WiredLock::into_inner(self) -> T
+pub fn runecraft_core::rt_lock::WiredLock::is_locked(&self) -> bool
+pub fn runecraft_core::rt_lock::WiredLock::lock(&self) -> runecraft_core::rt_lock::WiredLockGuard<'_, T>
+pub fn runecraft_core::rt_lock::WiredLock::new(value: T) -> runecraft_core::rt_lock::WiredLock<T>
+pub fn runecraft_core::rt_lock::WiredLock::try_lock(&self) -> core::option::Option<runecraft_core::rt_lock::WiredLockGuard<'_, T>>
+pub fn runecraft_core::scope::RealtimeScope::enter() -> runecraft_core::scope::RealtimeScope
+pub fn runecraft_core::scope::in_realtime() -> bool
+pub fn runecraft_core::scope::leave_realtime_for_unwind()
+pub fn runecraft_core::scope::on_realtime_thread() -> bool
+pub fn runecraft_core::scope::prime_thread()
+pub fn runecraft_core::scope::thread_primed() -> bool
+pub mod runecraft_core::fpu
+pub mod runecraft_core::handoff
+pub mod runecraft_core::prefault
+pub mod runecraft_core::rt_lock
+pub mod runecraft_core::scope
+pub struct runecraft_core::fpu::FzScope {private fields}
+pub struct runecraft_core::handoff::Consumer<T> {private fields}
+pub struct runecraft_core::handoff::ControlGuard<T> {private fields}
+pub struct runecraft_core::handoff::CycleGuard<'a, T> {private fields}
+pub struct runecraft_core::handoff::Drain<'a, T: core::marker::Send> {private fields}
+pub struct runecraft_core::handoff::DropListFull;
+pub struct runecraft_core::handoff::Exclusive<T> {private fields}
+pub struct runecraft_core::handoff::Late;
+pub struct runecraft_core::handoff::Parcel<H, P> {private fields}
+pub struct runecraft_core::handoff::Peek<'a, H, P> {private fields}
+pub struct runecraft_core::handoff::Producer<T> {private fields}
+pub struct runecraft_core::handoff::Publisher<H, P> {private fields}
+pub struct runecraft_core::handoff::Taken<H, P> {private fields}
+pub struct runecraft_core::handoff::Taker<H, P> {private fields}
+pub struct runecraft_core::rt_lock::WiredLock<T> {private fields}
+pub struct runecraft_core::rt_lock::WiredLockGuard<'a, T> {private fields}
+pub struct runecraft_core::scope::RealtimeScope {private fields}
+pub type runecraft_core::fpu::DenormalScope = runecraft_core::fpu::FzScope
+pub variant runecraft_core::handoff::Owner::Control
+pub variant runecraft_core::handoff::Owner::Idle
+pub variant runecraft_core::handoff::Owner::InCycle
+pub variant runecraft_core::handoff::Settled::Adopted
+pub variant runecraft_core::handoff::Settled::Retracted(H, P)

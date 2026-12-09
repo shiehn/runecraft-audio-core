@@ -1,0 +1,15 @@
+[package]
+name = "runecraft-core"
+description = "The portable realtime floor: lock-free handovers to the audio callback, a one-word lock, the realtime-thread marker and the denormal scope; no dependency, no operating-system call"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Loom models only (RUSTFLAGS="--cfg loom"); never in a normal build.
+[target.'cfg(loom)'.dependencies]
+loom = "0.7"
+
+# The mutation checks (RUSTFLAGS="--cfg <mutant>", never in a normal build) are described in runecraft-rt's Cargo.toml.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)", "cfg(mutant_no_prefault)", "cfg(mutant_rt_lock_blocks)", "cfg(mutant_rt_lock_allocates)", "cfg(mutant_rt_lock_acquire_only)", "cfg(mutant_handover_relaxed)"] }

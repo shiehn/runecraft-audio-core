@@ -6,6 +6,8 @@ Runecraft is pre-1.0: a minor release may change the public API. Each such chang
 
 ### Added
 
+- New crate `runecraft-core`: the portable half of `runecraft-rt` (`handoff`'s mailbox, rings and owner word, `rt_lock`, the realtime
+  scope and `fpu`). `runecraft-rt` re-exports it under the old paths, so existing code needs no change.
 - Linux: `runecraft_rt::os::promote_current(ThreadClass::Realtime { .. })` (and `set_time_constraint`) grants a
   realtime policy to the calling thread: SCHED_FIFO (reset on fork) directly where `RLIMIT_RTPRIO` allows it, else
   SCHED_RR through RealtimeKit over the system bus, else denied with `RoleDenied { error: Some(EPERM) }`. It was

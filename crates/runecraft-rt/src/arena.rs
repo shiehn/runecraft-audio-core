@@ -1517,6 +1517,10 @@ pub struct LineAligned<T>(pub T);
 /// ```
 pub trait RtMem {}
 
+// The lock is one word beside its value, so it is realtime memory where its value is.
+#[cfg(not(loom))]
+impl<T: RtMem> RtMem for crate::rt_lock::WiredLock<T> {}
+
 /// A compile-time proof that `T` is [`RtMem`]: `const _: () = assert_rt_mem::<FieldType>();`.
 pub const fn assert_rt_mem<T: RtMem + ?Sized>() {}
 

@@ -29,11 +29,11 @@ compile_error!(
     "runecraft-rt: no implementation for this target (macOS, Linux and Windows bodies only)"
 );
 
+pub use runecraft_core::{fpu, rt_lock};
+
 pub mod alloc_guard;
 pub mod arena;
 pub mod clock;
-pub mod fpu;
 pub mod handoff;
 pub mod os;
-pub mod rt_lock;
 pub mod stderr;
