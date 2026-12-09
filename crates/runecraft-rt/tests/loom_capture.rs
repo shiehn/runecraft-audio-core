@@ -1,7 +1,7 @@
 //! The capture handoff (the req/ack pair, "both rings or neither"): loom models of
 //! `runecraft_rt::handoff`'s capture rings and take-epoch words, run as
 //! `RUSTFLAGS="--cfg loom" cargo test -p runecraft-rt --release --test loom_capture -- --nocapture --test-threads 1`.
-//! loom 0.7 at its defaults (no preemption bound): every interleaving and every Acquire/Release outcome is explored;
+//! loom 0.7 at its defaults (no preemption bound), each model both ways (`both_ways`): every interleaving and every Acquire/Release outcome is explored;
 //! each model prints its iteration count. Every frame slot is a loom cell, so a read racing a write is a causality
 //! violation.
 //!
@@ -15,23 +15,12 @@
 //!   `Relaxed`. loom must find both.
 #![cfg(loom)]
 
+mod both_ways;
+
+use both_ways::{model, mutant};
 use loom::sync::Arc;
 use loom::sync::atomic::{AtomicBool, Ordering};
 use runecraft_rt::handoff::{BlockStamp, capture_rings};
-
-fn model(name: &str, f: impl Fn() + Sync + Send + 'static) {
-    use std::sync::atomic::AtomicUsize as StdCount;
-    let count = std::sync::Arc::new(StdCount::new(0));
-    let c = count.clone();
-    loom::model(move || {
-        c.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        f();
-    });
-    println!(
-        "loom {name}: {} iterations",
-        count.load(std::sync::atomic::Ordering::Relaxed)
-    );
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum V {
@@ -44,7 +33,7 @@ enum V {
 fn frames_model(v: V) {
     let (mut p, mut c, sh) = capture_rings(2, 1, 2).unwrap();
     sh.request_epoch(1);
-    let producer = loom::thread::spawn(move || {
+    let producer = both_ways::spawn(move || {
         let mut sent = 0u64;
         for _ in 0..4 {
             if sent == 3 {
@@ -111,7 +100,7 @@ fn epoch_model(v: V, restart: bool) {
     let d = done.clone();
     let saw3 = Arc::new(AtomicBool::new(false));
     let s3 = saw3.clone();
-    let io = loom::thread::spawn(move || {
+    let io = both_ways::spawn(move || {
         for b in 0..2u64 {
             let mut cyc = p.cycle(); // the epoch, once per block
             let e = cyc.epoch();
@@ -219,15 +208,11 @@ fn a_stop_followed_at_once_by_a_start_completes_and_nothing_of_the_old_take_foll
 #[test]
 #[should_panic]
 fn mutant_the_stamp_pushed_before_the_frames_fails() {
-    model("mutant_the_stamp_pushed_before_the_frames_fails", || {
-        frames_model(V::StampFirst)
-    });
+    mutant(None, || frames_model(V::StampFirst));
 }
 
 #[test]
 #[should_panic]
 fn mutant_a_relaxed_ack_fails() {
-    model("mutant_a_relaxed_ack_fails", || {
-        epoch_model(V::AckRelaxed, false)
-    });
+    mutant(None, || epoch_model(V::AckRelaxed, false));
 }

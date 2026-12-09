@@ -3,15 +3,18 @@
 //! the final count is every success. Run: `RUSTFLAGS="--cfg loom" cargo test -p runecraft-rt --test loom_rt_lock --release`.
 #![cfg(loom)]
 
+mod both_ways;
+
+use both_ways::model;
 use loom::sync::Arc;
 use runecraft_rt::rt_lock::WiredLock;
 
 #[test]
 fn try_lock_and_lock_exclude_each_other() {
-    loom::model(|| {
+    model("try_lock_and_lock_exclude_each_other", || {
         let lock = Arc::new(WiredLock::new((0u32, 0u32)));
         let l2 = lock.clone();
-        let rt = loom::thread::spawn(move || {
+        let rt = both_ways::spawn(move || {
             let mut n = 0;
             for _ in 0..2 {
                 if let Some(mut g) = l2.try_lock() {

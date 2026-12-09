@@ -22,6 +22,8 @@
 //!   RUSTFLAGS="--cfg loom" cargo test -p runecraft-ipc --release --test loom_fanout -- --test-threads 1
 #![cfg(loom)]
 
+mod both_ways;
+
 use loom::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use loom::sync::{Arc, Condvar, Mutex};
 use loom::thread;
@@ -180,50 +182,52 @@ fn bell() -> Arc<Bell> {
 const STACK: usize = 1 << 20;
 
 fn spawn<F: FnOnce() + Send + 'static>(f: F) -> thread::JoinHandle<()> {
-    thread::Builder::new().stack_size(STACK).spawn(f).unwrap()
+    let thread = thread::Builder::new().stack_size(STACK).spawn(f).unwrap();
+    both_ways::after_spawn();
+    thread
 }
 
 /// Model 1: two waiters, two rounds; each waiter's caller re-checks its word and calls again until it moves.
 #[test]
 fn every_ring_wakes_every_registered_waiter_over_two_rounds() {
-    let mut b = loom::model::Builder::new();
-    b.preemption_bound = Some(3);
-    b.check(|| {
-        spawn(|| {
-            let b = bell();
-            let ws: Vec<_> = (0..WAITERS)
-                .map(|slot| {
-                    let b = b.clone();
-                    spawn(move || {
-                        for round in 0..2u64 {
-                            while b.word.load(Ordering::Acquire) == round {
-                                b.wait(slot, round, || {});
+    both_ways::bounded(
+        "every_ring_wakes_every_registered_waiter_over_two_rounds",
+        Some(3),
+        || {
+            spawn(|| {
+                let b = bell();
+                let ws: Vec<_> = (0..WAITERS)
+                    .map(|slot| {
+                        let b = b.clone();
+                        spawn(move || {
+                            for round in 0..2u64 {
+                                while b.word.load(Ordering::Acquire) == round {
+                                    b.wait(slot, round, || {});
+                                }
+                                b.ack();
                             }
-                            b.ack();
-                        }
+                        })
                     })
-                })
-                .collect();
-            b.ring(1);
-            b.until_acks(WAITERS as u32);
-            b.ring(2);
-            b.until_acks(2 * WAITERS as u32);
-            for w in ws {
-                w.join().unwrap();
-            }
-        })
-        .join()
-        .unwrap();
-    });
+                    .collect();
+                b.ring(1);
+                b.until_acks(WAITERS as u32);
+                b.ring(2);
+                b.until_acks(2 * WAITERS as u32);
+                for w in ws {
+                    w.join().unwrap();
+                }
+            })
+            .join()
+            .unwrap();
+        },
+    );
 }
 
 /// Model 2: a store-less wake returns the waiters already registered: two waiters wait (once each) for a change of a
 /// word that never changes; once both are registered the ringer pings once and waits for both to return.
 #[test]
 fn a_store_less_wake_returns_its_waiters() {
-    let mut b = loom::model::Builder::new();
-    b.preemption_bound = Some(3);
-    b.check(|| {
+    both_ways::bounded("a_store_less_wake_returns_its_waiters", Some(3), || {
         spawn(|| {
             let b = bell();
             let ready = Arc::new((Mutex::new(0u32), Condvar::new()));

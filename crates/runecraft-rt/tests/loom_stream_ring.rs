@@ -1,6 +1,6 @@
 //! Loom models of `runecraft_rt::handoff`'s stream ring, run as
 //! `RUSTFLAGS="--cfg loom" cargo test -p runecraft-rt --release --test loom_stream_ring -- --nocapture --test-threads 1`.
-//! loom 0.7 at its defaults (no preemption bound): every interleaving and every Acquire/Release outcome is explored;
+//! loom 0.7 at its defaults (no preemption bound), each model both ways (`both_ways`): every interleaving and every Acquire/Release outcome is explored;
 //! each model prints its iteration count. Every slot is a loom cell, so a frame read racing its write (or a write
 //! racing a read) is a causality violation.
 //!
@@ -12,21 +12,10 @@
 //!   `read` before it has copied the frames out. loom must find both races.
 #![cfg(loom)]
 
-use runecraft_rt::handoff::stream_ring;
+mod both_ways;
 
-fn model(name: &str, f: impl Fn() + Sync + Send + 'static) {
-    use std::sync::atomic::AtomicUsize as StdCount;
-    let count = std::sync::Arc::new(StdCount::new(0));
-    let c = count.clone();
-    loom::model(move || {
-        c.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        f();
-    });
-    println!(
-        "loom {name}: {} iterations",
-        count.load(std::sync::atomic::Ordering::Relaxed)
-    );
-}
+use both_ways::{model, mutant};
+use runecraft_rt::handoff::stream_ring;
 
 #[test]
 fn frames_arrive_in_order_exactly_once_through_a_wrapping_ring() {
@@ -34,7 +23,7 @@ fn frames_arrive_in_order_exactly_once_through_a_wrapping_ring() {
         "frames_arrive_in_order_exactly_once_through_a_wrapping_ring",
         || {
             let (mut p, mut c, _ring) = stream_ring(2, 1).unwrap();
-            let producer = loom::thread::spawn(move || {
+            let producer = both_ways::spawn(move || {
                 let mut next = 0u64;
                 for _ in 0..4 {
                     if next == 3 {
@@ -86,7 +75,7 @@ fn after_a_relocation_no_frame_of_the_old_epoch_plays() {
     model("after_a_relocation_no_frame_of_the_old_epoch_plays", || {
         let (mut p, mut c, _ring) = stream_ring(2, 1).unwrap();
         // Epoch 0's frame f holds 1000 + f, epoch 1's 2000 + f.
-        let producer = loom::thread::spawn(move || {
+        let producer = both_ways::spawn(move || {
             p.push(&[&[1000.0, 1001.0]]);
             for _ in 0..3 {
                 if let Some((tag, first)) = p.follow_epoch() {
@@ -133,9 +122,9 @@ fn a_kill_from_control_and_the_end_only_shorten_what_plays() {
             let (mut p, mut c, ring) = stream_ring(2, 1).unwrap();
             let ctl = {
                 let ring = ring.clone();
-                loom::thread::spawn(move || ring.kill(1))
+                both_ways::spawn(move || ring.kill(1))
             };
-            let producer = loom::thread::spawn(move || {
+            let producer = both_ways::spawn(move || {
                 p.set_end(2);
                 p.push(&[&[1.0, 2.0]]);
             });
@@ -169,9 +158,9 @@ fn a_kill_from_control_and_the_end_only_shorten_what_plays() {
 #[test]
 #[should_panic(expected = "Causality violation")]
 fn mutant_relaxed_publish_is_a_race() {
-    model("mutant_relaxed_publish_is_a_race", || {
+    mutant(None, || {
         let (mut p, c, _ring) = stream_ring(1, 1).unwrap();
-        let producer = loom::thread::spawn(move || {
+        let producer = both_ways::spawn(move || {
             p.push_relaxed_mutant(&[&[7.0]]);
         });
         let w = c.window();
@@ -184,10 +173,10 @@ fn mutant_relaxed_publish_is_a_race() {
 #[test]
 #[should_panic(expected = "Causality violation")]
 fn mutant_read_released_before_the_copy_is_a_race() {
-    model("mutant_read_released_before_the_copy_is_a_race", || {
+    mutant(None, || {
         let (mut p, mut c, _ring) = stream_ring(1, 1).unwrap();
         p.push(&[&[1.0]]);
-        let producer = loom::thread::spawn(move || {
+        let producer = both_ways::spawn(move || {
             for _ in 0..2 {
                 if p.room() > 0 {
                     p.push(&[&[2.0]]);
@@ -234,7 +223,7 @@ fn a_plan_addressed_seek_backward_reads_only_its_own_frames() {
         "a_plan_addressed_seek_backward_reads_only_its_own_frames",
         || {
             let (mut p, mut c, _ring) = runecraft_rt::handoff::stream_ring_at(2, 1, 10).unwrap();
-            let producer = loom::thread::spawn(move || {
+            let producer = both_ways::spawn(move || {
                 for _ in 0..2 {
                     p.follow_epoch();
                     push_own(&mut p, 1);
@@ -257,7 +246,7 @@ fn one_seek_in_flight_a_new_tag_only_after_the_producer_followed() {
         "one_seek_in_flight_a_new_tag_only_after_the_producer_followed",
         || {
             let (mut p, mut c, ring) = runecraft_rt::handoff::stream_ring_at(2, 1, 0).unwrap();
-            let producer = loom::thread::spawn(move || {
+            let producer = both_ways::spawn(move || {
                 for _ in 0..2 {
                     if p.follow_epoch().is_some() {
                         return;
@@ -291,7 +280,7 @@ fn a_colliding_tag_at_another_lap_reads_nothing_but_its_own_frames() {
         || {
             // A run of tag 0 writes frames 0..4 through a 2-frame ring: slots 0 and 1 end holding frames 2 and 3.
             let (mut p, mut c, _ring) = runecraft_rt::handoff::stream_ring_at(2, 1, 0).unwrap();
-            let producer = loom::thread::spawn(move || {
+            let producer = both_ways::spawn(move || {
                 let mut sent = 0;
                 for _ in 0..6 {
                     if sent == 4 {
@@ -350,7 +339,7 @@ fn one_epoch_writer_through_the_context_hand_off() {
         use runecraft_rt::handoff::Exclusive;
         let (mut p, c, _ring) = runecraft_rt::handoff::stream_ring_at(2, 1, 0).unwrap();
         let ctx = Exclusive::new_shared(c);
-        let producer = loom::thread::spawn(move || {
+        let producer = both_ways::spawn(move || {
             for _ in 0..2 {
                 if p.follow_epoch().is_some() {
                     push_own(&mut p, 2);
@@ -363,7 +352,7 @@ fn one_epoch_writer_through_the_context_hand_off() {
         // the first's consumer state (its tag and read), through the owner word's Acquire/Release.
         let cb = {
             let ctx = ctx.clone();
-            loom::thread::spawn(move || {
+            both_ways::spawn(move || {
                 if let Ok(mut g) = ctx.enter() {
                     g.with(|c| {
                         c.seek(6);

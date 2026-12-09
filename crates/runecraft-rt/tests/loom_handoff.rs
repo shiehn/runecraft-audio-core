@@ -1,6 +1,6 @@
 //! Loom models of `runecraft_rt::handoff`, run as
 //! `RUSTFLAGS="--cfg loom" cargo test -p runecraft-rt --release --test loom_handoff`.
-//! loom 0.7 at its defaults (no preemption bound): every interleaving and every Acquire/Release outcome is explored;
+//! loom 0.7 at its defaults (no preemption bound), each model both ways (`both_ways`): every interleaving and every Acquire/Release outcome is explored;
 //! each model prints its iteration count (`-- --nocapture`).
 //!
 //! - mailbox: publish, settle and retract against peek, CAS and epoch: no use-after-free (the header's drop writes
@@ -17,27 +17,14 @@
 //! - and, as a `should_panic` model, the plain-load (no pin) mailbox mutant: loom must find its use-after-free.
 #![cfg(loom)]
 
+mod both_ways;
+
+use both_ways::{model, mutant};
 use loom::cell::UnsafeCell;
 use loom::sync::Arc;
 use loom::sync::atomic::{AtomicUsize, Ordering};
 use runecraft_rt::handoff::{self, Exclusive, Settled};
 use std::cell::Cell;
-
-/// `loom::model` (no preemption bound unless `LOOM_MAX_PREEMPTIONS` is set) that prints how many interleavings it
-/// explored, for the report.
-fn model(name: &str, f: impl Fn() + Sync + Send + 'static) {
-    use std::sync::atomic::AtomicUsize as StdCount;
-    let count = std::sync::Arc::new(StdCount::new(0));
-    let c = count.clone();
-    loom::model(move || {
-        c.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        f();
-    });
-    println!(
-        "loom {name}: {} iterations",
-        count.load(std::sync::atomic::Ordering::Relaxed)
-    );
-}
 
 loom::thread_local! {
     static ON_CALLBACK: Cell<bool> = Cell::new(false);
@@ -109,7 +96,7 @@ fn mailbox_publish_settle_retract_against_peek_take_epoch() {
             );
 
             // The callback: two cycles. Each peeks, reads `due`, takes when due (every box is due here), ends the cycle.
-            let cb = loom::thread::spawn(move || {
+            let cb = both_ways::spawn(move || {
                 ON_CALLBACK.with(|f| f.set(true));
                 let mut taken = Vec::new();
                 for _ in 0..2 {
@@ -197,7 +184,7 @@ fn retracted_header_outlives_the_cycle_that_pinned_it() {
                 drops: drops.clone(),
             },
         );
-        let cb = loom::thread::spawn(move || {
+        let cb = both_ways::spawn(move || {
             ON_CALLBACK.with(|f| f.set(true));
             for _ in 0..2 {
                 if let Some(peek) = taker.peek() {
@@ -234,46 +221,43 @@ fn retracted_header_outlives_the_cycle_that_pinned_it() {
 #[test]
 #[should_panic(expected = "Causality violation")]
 fn plain_load_mutant_without_the_pin_is_a_use_after_free() {
-    model(
-        "plain_load_mutant_without_the_pin_is_a_use_after_free",
-        || {
-            let drops = Arc::new(AtomicUsize::new(0));
-            let (publ, mut taker) = handoff::mailbox::<Due, Payload>(4);
-            // Not dropped while unwinding: the free that loom flags panics inside `reclaim`, which leaves that parcel on
-            // the drop list, and the publisher's drop would free it a second time (a double panic, which aborts).
-            let mut publ = std::mem::ManuallyDrop::new(publ);
-            publ.publish(
-                Due::new(7),
-                Payload {
-                    g: 7,
-                    drops: drops.clone(),
-                },
-            );
-            let cb = loom::thread::spawn(move || {
-                ON_CALLBACK.with(|f| f.set(true));
-                for _ in 0..2 {
-                    if let Some(peek) = taker.peek_plain_load_mutant() {
-                        assert_eq!(peek.header().read(), 7);
-                    }
-                    taker.end_cycle();
+    mutant(None, || {
+        let drops = Arc::new(AtomicUsize::new(0));
+        let (publ, mut taker) = handoff::mailbox::<Due, Payload>(4);
+        // Not dropped while unwinding: the free that loom flags panics inside `reclaim`, which leaves that parcel on
+        // the drop list, and the publisher's drop would free it a second time (a double panic, which aborts).
+        let mut publ = std::mem::ManuallyDrop::new(publ);
+        publ.publish(
+            Due::new(7),
+            Payload {
+                g: 7,
+                drops: drops.clone(),
+            },
+        );
+        let cb = both_ways::spawn(move || {
+            ON_CALLBACK.with(|f| f.set(true));
+            for _ in 0..2 {
+                if let Some(peek) = taker.peek_plain_load_mutant() {
+                    assert_eq!(peek.header().read(), 7);
                 }
-                ON_CALLBACK.with(|f| f.set(false));
-                taker
-            });
-            let settled = publ.settle().unwrap();
-            drop(settled);
-            for _ in 0..3 {
-                if publ.reclaim() == 0 {
-                    break;
-                }
-                loom::thread::yield_now();
+                taker.end_cycle();
             }
-            let mut taker = cb.join().unwrap();
-            taker.end_cycle();
-            publ.reclaim();
-            drop(std::mem::ManuallyDrop::into_inner(publ));
-        },
-    );
+            ON_CALLBACK.with(|f| f.set(false));
+            taker
+        });
+        let settled = publ.settle().unwrap();
+        drop(settled);
+        for _ in 0..3 {
+            if publ.reclaim() == 0 {
+                break;
+            }
+            loom::thread::yield_now();
+        }
+        let mut taker = cb.join().unwrap();
+        taker.end_cycle();
+        publ.reclaim();
+        drop(std::mem::ManuallyDrop::into_inner(publ));
+    });
 }
 
 #[test]
@@ -284,7 +268,7 @@ fn ring_capacity_one_defers_when_full_and_loses_nothing() {
             let (mut tx, mut rx) = handoff::ring::<Box<u32>>(1);
             assert_eq!(tx.capacity(), 1);
             // The callback produces (the return-ring shape): two items, each tried in up to two blocks; a full ring defers.
-            let producer = loom::thread::spawn(move || {
+            let producer = both_ways::spawn(move || {
                 let mut deferred = 0;
                 let mut sent = 0u32;
                 let mut held: Option<Box<u32>> = None;
@@ -342,7 +326,7 @@ fn command_ring_pod_round_trip_at_capacity_one() {
             kind: 0,
             value: 0.5,
         };
-        let p = loom::thread::spawn(move || {
+        let p = both_ways::spawn(move || {
             let first = tx.push(c).is_ok();
             let second = tx.push(Cmd { value: 0.25, ..c }).is_ok();
             (tx, first, second)
@@ -374,7 +358,7 @@ fn owner_word_claim_against_a_late_ioproc() {
         let ctx = Exclusive::new_shared(UnsafeCell::new(0u64));
         let cb_ctx = ctx.clone();
         // The IOProc: two calls; each enters, bumps the context, exits; a Late call writes only its own output.
-        let cb = loom::thread::spawn(move || {
+        let cb = both_ways::spawn(move || {
             let mut outputs = [1.0f32; 2];
             let mut ran = 0;
             for out in outputs.iter_mut() {
@@ -435,7 +419,7 @@ fn owner_word_claim_against_a_late_ioproc() {
 /// block starts would. Every drain ends on a batch boundary.
 fn batch_model(per_entry: bool) {
     let (mut tx, mut rx) = handoff::ring::<u32>(4);
-    let p = loom::thread::spawn(move || {
+    let p = both_ways::spawn(move || {
         let push = |tx: &mut handoff::Producer<u32>, b: &[u32]| {
             if per_entry {
                 tx.push_all_per_entry_mutant(b)
@@ -482,7 +466,7 @@ fn command_ring_batch_is_one_publication_across_the_wrap() {
 #[test]
 #[should_panic(expected = "a drain saw part of a batch")]
 fn per_entry_mutant_lets_a_drain_take_part_of_a_batch() {
-    loom::model(|| batch_model(true));
+    mutant(None, || batch_model(true));
 }
 
 /// How the window model's consumer drains: the drain as built, the pop loop it replaced, or the head-first mutant.
@@ -516,7 +500,7 @@ fn a_batch_published_between_the_drains_tail_load_and_its_head_store_waits_for_t
 #[test]
 #[should_panic(expected = "the drain took a batch published after its tail load")]
 fn the_pop_loop_takes_a_batch_published_mid_drain() {
-    loom::model(|| window_model(DrainBy::PopLoop));
+    mutant(None, || window_model(DrainBy::PopLoop));
 }
 
 /// The window model against `drain_head_first_mutant` (the `head` store before the reads, compiled only under
@@ -524,7 +508,7 @@ fn the_pop_loop_takes_a_batch_published_mid_drain() {
 #[test]
 #[should_panic(expected = "Causality violation")]
 fn a_drain_that_releases_head_before_reading_lets_the_producer_overwrite_a_slot() {
-    loom::model(|| window_model(DrainBy::HeadFirst));
+    mutant(None, || window_model(DrainBy::HeadFirst));
 }
 
 fn window_model(by: DrainBy) {
@@ -532,7 +516,7 @@ fn window_model(by: DrainBy) {
     assert!(tx.push_all(&[1, 2, 3]));
     let loaded = Arc::new(loom::sync::atomic::AtomicBool::new(false));
     let seen = loaded.clone();
-    let p = loom::thread::spawn(move || {
+    let p = both_ways::spawn(move || {
         while !seen.load(Ordering::Acquire) {
             loom::thread::yield_now();
         }
