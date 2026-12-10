@@ -978,17 +978,55 @@ pub fn spawn_sandboxed_child(
 
 /// Open a folder by absolute path as a held folder (`dirfd`'s access), refusing a reparse point at its last component.
 fn open_dir_path(path: &std::path::Path) -> io::Result<OwnedHandle> {
+    open_dir_path_as(
+        path,
+        crate::dirfd::DIR_ACCESS | windows_sys::Win32::Storage::FileSystem::SYNCHRONIZE,
+    )
+}
+
+/// The access a folder the caller only passes through is opened with: list, traverse, read attributes, synchronize.
+/// No write right: [`open_read_nofollow_nonblocking`] reads one file of its parent, which a standard user may not
+/// write (`C:\Program Files`).
+const WALK_ACCESS: u32 = windows_sys::Win32::Storage::FileSystem::FILE_LIST_DIRECTORY
+    | windows_sys::Win32::Storage::FileSystem::FILE_TRAVERSE
+    | windows_sys::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES
+    | windows_sys::Win32::Storage::FileSystem::SYNCHRONIZE;
+
+#[cfg(test)]
+thread_local! {
+    /// The test seam: while it holds a list, the access mask each folder open by path of this thread asks for.
+    static DIR_OPENS: std::cell::RefCell<Option<Vec<u32>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Report one folder open's access mask to the test seam.
+#[cfg(test)]
+fn note_dir_access(access: u32) {
+    DIR_OPENS.with(|r| {
+        if let Some(v) = r.borrow_mut().as_mut() {
+            v.push(access);
+        }
+    });
+}
+
+/// Outside tests nothing is recorded.
+#[cfg(not(test))]
+#[inline]
+fn note_dir_access(_access: u32) {}
+
+/// Open a folder by absolute path with `access`, refusing a reparse point at its last component.
+fn open_dir_path_as(path: &std::path::Path, access: u32) -> io::Result<OwnedHandle> {
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
         FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
-        FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileAttributesW, OPEN_EXISTING, SYNCHRONIZE,
+        FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileAttributesW, OPEN_EXISTING,
     };
+    note_dir_access(access);
     let w = wide(path.as_os_str());
     // SAFETY: a NUL-terminated path; owned at once.
     let h = own(unsafe {
         CreateFileW(
             w.as_ptr(),
-            crate::dirfd::DIR_ACCESS | SYNCHRONIZE,
+            access,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             std::ptr::null(),
             OPEN_EXISTING,
@@ -1127,7 +1165,9 @@ pub fn getentropy(buf: &mut [u8]) -> Result<(), crate::Error> {
     Ok(())
 }
 
-/// Open an absolute path for reading, refusing a reparse point (the tests' read of a held file).
+/// Open an absolute path for reading, refusing a reparse point (the tests' read of a held file). The parent folder is
+/// opened with walk access only (list, traverse, read attributes, synchronize): reading one file asks no write right
+/// of its folder, so a file in a folder the caller can't write (`C:\Program Files`) opens.
 pub fn open_read_nofollow_nonblocking(path: &std::path::Path) -> io::Result<std::fs::File> {
     let parent = path
         .parent()
@@ -1136,7 +1176,14 @@ pub fn open_read_nofollow_nonblocking(path: &std::path::Path) -> io::Result<std:
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
-    let dir = open_dir_path(parent)?;
+    // The mutation check (never in a normal build): the parent asks the held-folder access.
+    // `the_read_parent_is_opened_with_walk_access_only` must fail.
+    let access = if cfg!(mutant_read_parent_full_access) {
+        crate::dirfd::DIR_ACCESS | windows_sys::Win32::Storage::FileSystem::SYNCHRONIZE
+    } else {
+        WALK_ACCESS
+    };
+    let dir = open_dir_path_as(parent, access)?;
     crate::dirfd::open_read(dir.as_handle(), name)
 }
 
@@ -1244,5 +1291,64 @@ mod tests {
         );
         assert!(env_block(&[(OsString::from("="), OsString::from("1"))]).is_err());
         assert!(env_block(&[(OsString::from(""), OsString::from("1"))]).is_err());
+    }
+
+    /// Runs `f` with the folder-open test seam on: what it returns, and the access mask each folder open by path asked
+    /// for.
+    fn recorded<T>(f: impl FnOnce() -> T) -> (T, Vec<u32>) {
+        DIR_OPENS.with(|r| *r.borrow_mut() = Some(Vec::new()));
+        let out = f();
+        let got = DIR_OPENS
+            .with(|r| r.borrow_mut().take())
+            .unwrap_or_default();
+        (out, got)
+    }
+
+    /// The parent of the file `open_read_nofollow_nonblocking` reads is opened with the walk mask only (read through
+    /// the test seam, so it holds elevated too, where nothing is denied). `--cfg mutant_read_parent_full_access` must
+    /// fail this.
+    #[test]
+    fn the_read_parent_is_opened_with_walk_access_only() {
+        use std::io::Read;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_TRAVERSE, SYNCHRONIZE,
+        };
+        assert_eq!(
+            WALK_ACCESS,
+            FILE_LIST_DIRECTORY | FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
+        );
+        let d = std::env::temp_dir().join(format!("rc-read-parent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let d = std::fs::canonicalize(&d).unwrap();
+        std::fs::write(d.join("f.txt"), b"abc").unwrap();
+        let (f, got) = recorded(|| open_read_nofollow_nonblocking(&d.join("f.txt")));
+        assert_eq!(got, [WALK_ACCESS], "{got:#x?}");
+        let mut s = String::new();
+        f.unwrap().read_to_string(&mut s).unwrap();
+        assert_eq!(s, "abc");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A read-only file in a folder a standard user can't write (`%SystemRoot%\System32`) opens for reading, where the
+    /// machine has one. It passes elevated too; the test above is the one that guards the fix.
+    #[test]
+    fn a_file_in_a_folder_the_caller_cannot_write_opens_for_reading() {
+        use std::io::Read;
+        let Some(root) = std::env::var_os("SystemRoot") else {
+            return;
+        };
+        let dll = std::path::PathBuf::from(root)
+            .join("System32")
+            .join("kernel32.dll");
+        if !dll.exists() {
+            return;
+        }
+        let mut head = [0u8; 2];
+        open_read_nofollow_nonblocking(&dll)
+            .unwrap()
+            .read_exact(&mut head)
+            .unwrap();
+        assert_eq!(&head, b"MZ");
     }
 }

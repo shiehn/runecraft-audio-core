@@ -206,18 +206,18 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "runecraft-contracts"
-version = "0.4.0"
+version = "0.4.1"
 
 [[package]]
 name = "runecraft-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "loom",
 ]
 
 [[package]]
 name = "runecraft-ipc"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "libc",
  "loom",
@@ -228,7 +228,7 @@ dependencies = [
 
 [[package]]
 name = "runecraft-log"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "runecraft-contracts",
  "runecraft-ipc",
@@ -239,7 +239,7 @@ dependencies = [
 
 [[package]]
 name = "runecraft-rt"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "libc",
  "loom",

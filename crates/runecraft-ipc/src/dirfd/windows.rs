@@ -497,6 +497,56 @@ pub(crate) const DIR_ACCESS: u32 = FILE_LIST_DIRECTORY
     | FILE_DELETE_CHILD
     | FILE_READ_ATTRIBUTES;
 
+/// The access [`open_dir_path_nofollow_any`] opens a folder it only passes through with (the volume root and every
+/// intermediate component): list, traverse, read attributes, synchronize. No write right: a standard user holds none
+/// of `DIR_ACCESS`'s write rights on `C:\` or `C:\Users`, and a folder walked through needs none.
+const WALK_ACCESS: u32 = FILE_LIST_DIRECTORY | FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
+
+/// The walk's access for the root and the intermediate components. The mutation check (never in a normal build)
+/// asks `DIR_ACCESS` of them; `the_walk_asks_write_rights_of_the_final_folder_only` must fail.
+fn walk_access() -> u32 {
+    if cfg!(mutant_dirfd_walk_full_access) {
+        DIR_ACCESS
+    } else {
+        WALK_ACCESS
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The test seam: while it holds a list, the access mask each open of this thread's walks asks for, in order.
+    static WALK_RECORD: std::cell::RefCell<Option<Vec<u32>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Report one walk open's access mask to the test seam.
+#[cfg(test)]
+fn note_walk_access(access: u32) {
+    WALK_RECORD.with(|r| {
+        if let Some(v) = r.borrow_mut().as_mut() {
+            v.push(access);
+        }
+    });
+}
+
+/// Outside tests nothing is recorded.
+#[cfg(not(test))]
+#[inline]
+fn note_walk_access(_access: u32) {}
+
+/// One component of the walk: the folder `name` in `parent`, opened with `access` as [`open_dir`] opens it (the same
+/// share modes, not following a link, a reparse point refused).
+fn open_walk_component(parent: BorrowedHandle<'_>, name: &str, access: u32) -> Result<OwnedHandle> {
+    note_walk_access(access);
+    nt_open(
+        parent,
+        name,
+        access,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        FILE_OPEN,
+        FILE_DIRECTORY_FILE,
+    )
+}
+
 /// Create the folder `name` in `parent`.
 pub fn mkdir(parent: BorrowedHandle<'_>, name: &str, mode: u32) -> Result<()> {
     let _ = mode;
@@ -524,9 +574,14 @@ pub fn open_dir(parent: BorrowedHandle<'_>, name: &str) -> Result<OwnedHandle> {
 }
 
 /// `open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY)` on Windows: an absolute drive-letter path (`C:\...`, or
-/// `\\?\C:\...`) opened as a held folder one component at a time from the volume's root, each component by
-/// [`open_dir`], so a reparse point in ANY component is refused. A relative path, a UNC or device path, or a `..`
-/// component is refused before any open.
+/// `\\?\C:\...`) opened as a held folder one component at a time from the volume's root, each component relative to
+/// the one before (as [`open_dir`] opens it), so a reparse point in ANY component is refused. A relative path, a UNC
+/// or device path, or a `..` component is refused before any open.
+///
+/// Only the final folder is opened with the held-folder access (`DIR_ACCESS`: the returned handle creates and
+/// deletes in it). The volume root and every intermediate component are opened with list, traverse, read attributes
+/// and synchronize only: a standard user holds no write right on `C:\` or `C:\Users`, and a folder the walk only
+/// passes through needs none. A path that names the volume root itself opens the root with `DIR_ACCESS`.
 pub fn open_dir_path_nofollow_any(path: &std::path::Path) -> Result<OwnedHandle> {
     use std::os::windows::io::AsHandle;
     use std::path::{Component, Prefix};
@@ -555,11 +610,19 @@ pub fn open_dir_path_nofollow_any(path: &std::path::Path) -> Result<OwnedHandle>
         .encode_utf16()
         .chain(Some(0))
         .collect();
+    // The root is the final component only when the path names it; otherwise the walk passes through it (as through
+    // every intermediate component) with walk access only, and only the final folder gets `DIR_ACCESS`.
+    let root_access = if rest.is_empty() {
+        DIR_ACCESS
+    } else {
+        walk_access()
+    };
+    note_walk_access(root_access);
     // SAFETY: a NUL-terminated path that outlives the call; no security attributes, no template.
     let h = unsafe {
         CreateFileW(
             root.as_ptr(),
-            DIR_ACCESS,
+            root_access,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             std::ptr::null(),
             OPEN_EXISTING,
@@ -572,8 +635,15 @@ pub fn open_dir_path_nofollow_any(path: &std::path::Path) -> Result<OwnedHandle>
     }
     // SAFETY: a fresh handle this call owns.
     let mut cur = unsafe { OwnedHandle::from_raw_handle(h as RawHandle) };
-    for name in rest {
-        cur = open_dir(cur.as_handle(), name)?;
+    let last = rest.len();
+    for (i, name) in rest.into_iter().enumerate() {
+        // Only the final component is the folder the caller holds; the others are walked through.
+        let access = if i + 1 == last {
+            DIR_ACCESS
+        } else {
+            walk_access()
+        };
+        cur = open_walk_component(cur.as_handle(), name, access)?;
     }
     Ok(cur)
 }
@@ -1570,6 +1640,69 @@ mod tests {
         );
         assert!(open_dir_path_nofollow_any(std::path::Path::new(r"relative\dir")).is_err());
         assert!(open_dir_path_nofollow_any(std::path::Path::new(r"\\server\share\dir")).is_err());
+    }
+
+    /// Runs `f` with the walk's test seam on: what it returns, and the access mask each walk open asked for.
+    fn recorded<T>(f: impl FnOnce() -> T) -> (T, Vec<u32>) {
+        WALK_RECORD.with(|r| *r.borrow_mut() = Some(Vec::new()));
+        let out = f();
+        let got = WALK_RECORD
+            .with(|r| r.borrow_mut().take())
+            .unwrap_or_default();
+        (out, got)
+    }
+
+    /// The access each walk open asks for, read through the test seam, so it holds whether or not this process is
+    /// elevated (an elevated one is never denied): the volume root and every intermediate component get exactly the
+    /// walk mask, the final folder `DIR_ACCESS` (its handle still creates in it); a path naming the volume root opens
+    /// the root with `DIR_ACCESS`. `--cfg mutant_dirfd_walk_full_access` must fail this.
+    #[test]
+    fn the_walk_asks_write_rights_of_the_final_folder_only() {
+        assert_eq!(
+            WALK_ACCESS,
+            FILE_LIST_DIRECTORY | FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
+        );
+        assert_eq!(
+            WALK_ACCESS & (FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY | FILE_DELETE_CHILD),
+            0
+        );
+        let (d, _h) = held("walk");
+        let target = d.join("a").join("b");
+        std::fs::create_dir_all(&target).unwrap();
+        let below_root = target
+            .components()
+            .filter(|c| matches!(c, std::path::Component::Normal(_)))
+            .count();
+        let (opened, got) = recorded(|| open_dir_path_nofollow_any(&target));
+        let opened = opened.unwrap();
+        assert_eq!(
+            got.len(),
+            below_root + 1,
+            "the root and each component: {got:#x?}"
+        );
+        let (last, walked) = got.split_last().unwrap();
+        assert!(
+            walked.iter().all(|&a| a == WALK_ACCESS),
+            "the root and the intermediates: {got:#x?}"
+        );
+        assert_eq!(*last, DIR_ACCESS, "the final folder: {got:#x?}");
+        drop(create_excl(opened.as_handle(), "made", 0o600).unwrap());
+        assert!(target.join("made").exists());
+        // A path that names the volume root: the root is the final component (opened or not, as this process may).
+        let root: std::path::PathBuf = d.components().take(2).collect();
+        let (_, got) = recorded(|| open_dir_path_nofollow_any(&root));
+        assert_eq!(got, [DIR_ACCESS], "{got:#x?}");
+    }
+
+    /// A folder in the user's own tree (the test's temp folder, below `C:\Users\<user>` on a desktop) opens through
+    /// the walk and its handle creates in it, elevated or not. The test above is the one that guards the fix.
+    #[test]
+    fn a_folder_in_the_users_own_tree_opens_through_the_walk() {
+        let (d, _h) = held("own-tree");
+        std::fs::create_dir_all(d.join("inner")).unwrap();
+        let h = open_dir_path_nofollow_any(&d.join("inner")).unwrap();
+        drop(create_excl(h.as_handle(), "made", 0o600).unwrap());
+        assert!(d.join("inner").join("made").exists());
     }
 
     #[test]

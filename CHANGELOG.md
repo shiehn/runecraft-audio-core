@@ -2,6 +2,20 @@
 
 Runecraft is pre-1.0: a minor release may change the public API. Each such change is listed here.
 
+## 0.4.1
+
+### Fixed
+
+- `runecraft-ipc` on Windows: a non-elevated user could not open a folder through `dirfd::open_dir_path_nofollow_any`,
+  nor a read-only file in a folder they can't write (anything under `C:\Program Files`) through
+  `process::windows::open_read_nofollow_nonblocking`. The walk opened the volume root and every folder on the way
+  with the held-folder access (add file, add subfolder, delete child), which a standard user does not hold on `C:\`
+  or `C:\Users`, so every path was refused; the read opened the file's parent with that access too. The root, every
+  intermediate folder and the read's parent are now opened with list, traverse, read attributes and synchronize
+  only; the final folder keeps the held-folder access, a reparse point in any component is still refused, and a
+  path naming the volume root still opens it with the held-folder access. CI runs elevated and never saw it: a new
+  test checks the access each component asks for. No public API change.
+
 ## Unreleased
 
 ### Added
