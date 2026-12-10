@@ -1,6 +1,6 @@
 /// `10^9 / freq` as a `(numer, denom)` pair of `u32`s: reduced by their gcd, then (for a frequency above `u32::MAX`,
 /// which no shipping counter has) both halved until they fit. (1, 1) for a zero frequency.
-pub(super) fn qpc_timebase(freq: u64) -> (u32, u32) {
+pub(in crate::clock) fn qpc_timebase(freq: u64) -> (u32, u32) {
     if freq == 0 {
         return (1, 1);
     }

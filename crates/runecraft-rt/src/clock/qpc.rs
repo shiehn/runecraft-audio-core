@@ -1,5 +1,10 @@
+// The arithmetic is tested on every OS. Windows already compiles it into its clock, so the test reads that copy:
+// a file loaded twice as a module is a lint error.
+#[cfg(not(windows))]
 #[path = "qpc_math.rs"]
 mod math;
+#[cfg(windows)]
+use super::platform::qpc as math;
 
 #[cfg(test)]
 mod tests {

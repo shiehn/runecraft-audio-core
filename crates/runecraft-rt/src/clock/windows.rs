@@ -1,5 +1,5 @@
 #[path = "qpc_math.rs"]
-mod qpc;
+pub(super) mod qpc;
 
 use qpc::qpc_timebase;
 use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
