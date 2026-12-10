@@ -1629,6 +1629,7 @@ mod tests {
         assert_eq!(d.waker(&w).ring(1 << 32), Ok(()));
         assert_eq!(d.waker(&w).ring(1 << 32), Ok(()));
         if cfg!(debug_assertions) {
+            // No crash log: a unit test catching the debug_assert panic it provokes (no production site).
             let high_only = std::panic::catch_unwind(|| d.waker(&w).ring(2 << 32));
             assert!(high_only.is_err(), "a high-half-only change was not caught");
         }
