@@ -42,7 +42,7 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::ProcessStatus::{
     K32GetProcessMemoryInfo, K32QueryWorkingSetEx, PROCESS_MEMORY_COUNTERS,
-    PSAPI_WORKING_SET_EX_BLOCK, PSAPI_WORKING_SET_EX_INFORMATION,
+    PROCESS_MEMORY_COUNTERS_EX, PSAPI_WORKING_SET_EX_BLOCK, PSAPI_WORKING_SET_EX_INFORMATION,
 };
 use windows_sys::Win32::System::SystemInformation::{
     GetSystemInfo, GlobalMemoryStatusEx, MEMORYSTATUSEX, SYSTEM_INFO,
@@ -93,12 +93,19 @@ pub(super) fn write_stderr(bytes: &[u8]) {
     };
 }
 
-fn memory_counters(process: HANDLE) -> Option<PROCESS_MEMORY_COUNTERS> {
-    // SAFETY: an all-zero PROCESS_MEMORY_COUNTERS (plain integers) is a valid out-parameter.
-    let mut c: PROCESS_MEMORY_COUNTERS = unsafe { std::mem::zeroed() };
-    c.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
-    // SAFETY: `process` is a live handle with query rights (contract); `c` is live and `cb` holds its size.
-    let ok = unsafe { K32GetProcessMemoryInfo(process, &mut c, c.cb) };
+fn memory_counters(process: HANDLE) -> Option<PROCESS_MEMORY_COUNTERS_EX> {
+    // SAFETY: an all-zero PROCESS_MEMORY_COUNTERS_EX (plain integers) is a valid out-parameter.
+    let mut c: PROCESS_MEMORY_COUNTERS_EX = unsafe { std::mem::zeroed() };
+    c.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+    // SAFETY: `process` is a live handle with query rights (contract); `c` is live and `cb` holds its size. The
+    // extended structure begins with the basic one, and `cb` tells the call which of the two it was given.
+    let ok = unsafe {
+        K32GetProcessMemoryInfo(
+            process,
+            (&mut c as *mut PROCESS_MEMORY_COUNTERS_EX).cast::<PROCESS_MEMORY_COUNTERS>(),
+            c.cb,
+        )
+    };
     (ok != 0).then_some(c)
 }
 
@@ -128,16 +135,23 @@ pub(super) fn available_memory() -> Option<u64> {
     memory_status().map(|m| m.ullAvailPhys)
 }
 
-fn process_memory_from(c: PROCESS_MEMORY_COUNTERS) -> ProcessMemory {
-    let resident = c.WorkingSetSize as u64;
+/// `resident` is the working set, which the system trims: pages not touched for a while leave it, so it can fall
+/// while memory stays allocated. `footprint` is the commit charge (`PrivateUsage`): the private memory the process
+/// holds, touched or not, which trimming does not move; a leak raises it.
+fn process_memory_from(c: PROCESS_MEMORY_COUNTERS_EX) -> ProcessMemory {
     ProcessMemory {
-        resident,
-        footprint: resident,
+        resident: c.WorkingSetSize as u64,
+        // `--cfg mutant_footprint_is_resident` (never in a normal build) reports the working set, as before.
+        footprint: if cfg!(mutant_footprint_is_resident) {
+            c.WorkingSetSize as u64
+        } else {
+            c.PrivateUsage as u64
+        },
         wired: 0,
     }
 }
 
-/// The current process's working set.
+/// The current process's working set, and its commit charge as `footprint`.
 pub(super) fn process_memory() -> Option<ProcessMemory> {
     // SAFETY: the current-process pseudo-handle (contract).
     memory_counters(unsafe { GetCurrentProcess() }).map(process_memory_from)
@@ -573,5 +587,48 @@ mod error_mode_tests {
         };
         let want = SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX;
         assert_eq!(super::set_error_mode() & want, want);
+    }
+}
+
+#[cfg(test)]
+mod footprint_tests {
+    use windows_sys::Win32::System::Memory::SetProcessWorkingSetSizeEx;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    /// A held allocation raises `footprint` (the commit charge) by its size, and trimming the working set, which drops
+    /// `resident`, does not lower it. `--cfg mutant_footprint_is_resident` must fail this.
+    #[test]
+    fn a_held_allocation_moves_footprint_and_trimming_does_not() {
+        const SIZE: usize = 64 << 20;
+        let before = super::process_memory().unwrap();
+        let mut held = vec![0u8; SIZE];
+        for page in held.chunks_mut(4096) {
+            page[0] = 1;
+        }
+        let grown = super::process_memory().unwrap();
+        assert!(
+            grown.footprint >= before.footprint + (SIZE as u64) * 15 / 16,
+            "footprint {} -> {} after holding {SIZE} bytes",
+            before.footprint,
+            grown.footprint
+        );
+        // SAFETY: the current-process pseudo-handle; (usize::MAX, usize::MAX) asks the system to trim the working set.
+        let ok =
+            unsafe { SetProcessWorkingSetSizeEx(GetCurrentProcess(), usize::MAX, usize::MAX, 0) };
+        assert_ne!(ok, 0, "the working set could not be trimmed");
+        let trimmed = super::process_memory().unwrap();
+        assert!(
+            trimmed.resident + (SIZE as u64) / 2 < grown.resident,
+            "trimming lowers resident: {} -> {}",
+            grown.resident,
+            trimmed.resident
+        );
+        assert!(
+            trimmed.footprint + (SIZE as u64) / 16 >= grown.footprint,
+            "trimming leaves footprint: {} -> {}",
+            grown.footprint,
+            trimmed.footprint
+        );
+        std::hint::black_box(&held);
     }
 }

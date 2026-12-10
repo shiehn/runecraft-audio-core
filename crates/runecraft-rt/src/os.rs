@@ -144,7 +144,8 @@ pub fn memory_pressure_level() -> Option<u32> {
 pub struct ProcessMemory {
     /// The resident set size.
     pub resident: u64,
-    /// macOS `phys_footprint` (what Activity Monitor calls Memory); equal to `resident` elsewhere.
+    /// The memory a leak raises: macOS `phys_footprint` (what Activity Monitor calls Memory); Windows the commit
+    /// charge (`PrivateUsage`, which working-set trimming does not move); Linux equal to `resident`.
     pub footprint: u64,
     /// Wired bytes (macOS); 0 where unknown.
     pub wired: u64,
@@ -164,7 +165,7 @@ impl ProcessMemory {
 }
 
 /// The current process's resident size (macOS `proc_pid_rusage(RUSAGE_INFO_V2)`; Linux `/proc/self/statm`; Windows
-/// the working set).
+/// the working set, with the commit charge as `footprint`).
 pub fn process_memory() -> Option<ProcessMemory> {
     #[cfg(target_os = "macos")]
     {
@@ -215,8 +216,8 @@ pub fn page_size() -> usize {
 
 /// Another process's resident size (for a render set's RAM admission: the live plugin-host child's RSS). macOS
 /// `proc_pid_rusage(pid, RUSAGE_INFO_V2)`; None when it fails (no such pid, or one this user may not read). Linux:
-/// `/proc/<pid>/statm`'s resident pages (`footprint` equals `resident`, `wired` is 0). Windows: the working set,
-/// through `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`.
+/// `/proc/<pid>/statm`'s resident pages (`footprint` equals `resident`, `wired` is 0). Windows: the working set, with
+/// the commit charge as `footprint`, through `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`.
 pub fn process_memory_of(pid: u32) -> Option<ProcessMemory> {
     #[cfg(target_os = "macos")]
     {
