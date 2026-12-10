@@ -32,8 +32,8 @@
 //! received message carries is wrapped at once (or destroyed with `mach_msg_destroy` when the message is not ours).
 //! `mach_ports_register` is called only by `os::spawn_stdio_only`, which unregisters on every return path.
 //!
-//! Non-macOS targets compile (Linux CI is compile-checked only): the doorbell and waits fall back to a polling stub,
-//! and the mach channel reports `Unsupported`.
+//! On Linux the doorbell and its waits are a shared futex on the low 32 bits of each 64-bit word (`bridge/linux.rs`);
+//! the mach channel reports `Unsupported` off macOS.
 
 use std::io;
 #[cfg(unix)]
@@ -364,8 +364,7 @@ pub(crate) fn ring(word: &AtomicU64) -> Result<(), i32> {
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = word;
-        Ok(())
+        linux::wake(word, i32::MAX)
     }
 }
 
@@ -440,8 +439,7 @@ pub mod sync {
         }
         #[cfg(target_os = "linux")]
         {
-            let _ = word;
-            Ok(())
+            super::linux::wake(word, 1)
         }
     }
 
@@ -521,7 +519,7 @@ pub enum DoorbellKind {
     One,
 }
 
-/// The Linux bodies of the doorbell's waits (a polling stub until the futex doorbell).
+/// The Linux bodies of the doorbell and its waits: a shared futex on each word's low 32 bits.
 #[cfg(target_os = "linux")]
 mod linux;
 /// The Windows bodies (the Windows port's file; not built until it is written).
@@ -812,9 +810,21 @@ impl<'a> Waker<'a> {
 
     /// `word.store(value, Release)`, then the wake of its kind. `Ok` when it woke someone or there was no waiter;
     /// [`WakeError`] otherwise (the caller counts it).
+    ///
+    /// **A new value must differ from the old one in its low 32 bits** (a doorbell word is a counter stepping by small
+    /// amounts): the Linux futex compares only the low half, so a change confined to the high half would not end a
+    /// waiter's sleep. Checked in debug builds.
     #[inline]
     #[cfg(unix)]
     pub fn ring(&self, value: u64) -> Result<(), WakeError> {
+        // The mutation check (never in a normal build): the low-half check skipped.
+        debug_assert!(
+            cfg!(mutant_ring_low_half_unchecked) || {
+                let old = self.word.load(Ordering::Relaxed);
+                old == value || old as u32 != value as u32
+            },
+            "a doorbell word changed only in its high 32 bits"
+        );
         self.word.store(value, Ordering::Release);
         self.wake()
     }
@@ -1538,7 +1548,7 @@ mod tests {
     /// A doorbell's ring is the store (Release) then the wake of its kind; with no waiter it is Ok and the word holds
     /// the value. A fan-out ring wakes both waiters of a word; a single one wakes a waiter; a wait with a timeout and
     /// no ring times out.
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     #[test]
     fn a_doorbell_stores_then_wakes_its_kind() {
         use std::sync::Arc;
@@ -1606,6 +1616,22 @@ mod tests {
         let mut none = Vec::new();
         let peer = Doorbell::from_transferables(DoorbellKind::One, &mut none).unwrap();
         assert_eq!(peer.kind(), DoorbellKind::One);
+    }
+
+    /// A ring changes its word's low 32 bits (the Linux futex compares only them): a step of one and a repeat of the
+    /// same value ring; a change only in the high half is caught in debug builds (`--cfg
+    /// mutant_ring_low_half_unchecked` fails this).
+    #[test]
+    #[cfg(unix)]
+    fn a_ring_must_change_the_low_half_of_its_word() {
+        let d = Doorbell::create(DoorbellKind::One).unwrap();
+        let w = AtomicU64::new(u64::from(u32::MAX));
+        assert_eq!(d.waker(&w).ring(1 << 32), Ok(()));
+        assert_eq!(d.waker(&w).ring(1 << 32), Ok(()));
+        if cfg!(debug_assertions) {
+            let high_only = std::panic::catch_unwind(|| d.waker(&w).ring(2 << 32));
+            assert!(high_only.is_err(), "a high-half-only change was not caught");
+        }
     }
 
     /// A FanOut waiter's endpoint is per slot; slot 63 is the last, a 65th waiter (slot 64) is
