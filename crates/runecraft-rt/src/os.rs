@@ -2346,13 +2346,19 @@ mod tests {
     }
 
     /// Windows: each class is granted and changes the thread's priority, the drop puts it back, a deadline is
-    /// MMCSS (priority 18 while held, as measured), and a time constraint whose computation exceeds its constraint is
-    /// refused (`error: None`), as on macOS. Another thread's priority is untouched.
+    /// MMCSS (priority 18 while held, as measured) and never power-throttled while held (HighQoS; utility is EcoQoS),
+    /// the drop returns throttling to the system's choice, and a time constraint whose computation exceeds its
+    /// constraint is refused (`error: None`), as on macOS. Another thread's priority is untouched.
     #[cfg(windows)]
     #[test]
     fn the_windows_role_api_grants_reverts_and_refuses() {
         std::thread::spawn(|| {
             let start = win::thread_priority().expect("priority");
+            assert_eq!(
+                win::thread_throttle(),
+                Some(win::Throttle::System),
+                "a new thread"
+            );
             let other = std::thread::spawn(|| {
                 let p0 = win::thread_priority();
                 std::thread::sleep(Duration::from_millis(200));
@@ -2366,8 +2372,19 @@ mod tests {
                 let g = promote_current(class).expect("granted");
                 assert_eq!(g.got(), Granted::Class(qos));
                 assert_eq!(win::thread_priority(), Some(prio), "{class:?}");
+                let throttle = if class == ThreadClass::Utility {
+                    win::Throttle::Eco
+                } else {
+                    win::Throttle::System
+                };
+                assert_eq!(win::thread_throttle(), Some(throttle), "{class:?}");
                 drop(g);
                 assert_eq!(win::thread_priority(), Some(start), "{class:?} reverted");
+                assert_eq!(
+                    win::thread_throttle(),
+                    Some(win::Throttle::System),
+                    "{class:?} reverted"
+                );
             }
             let ms = Duration::from_millis;
             let bad = ThreadClass::Realtime {
@@ -2395,8 +2412,18 @@ mod tests {
                 held.is_some_and(|p| p > start),
                 "MMCSS raises the thread: {held:?}"
             );
+            assert_eq!(
+                win::thread_throttle(),
+                Some(win::Throttle::High),
+                "a deadline thread is never throttled"
+            );
             drop(ok);
             assert_eq!(win::thread_priority(), Some(start), "MMCSS reverted");
+            assert_eq!(
+                win::thread_throttle(),
+                Some(win::Throttle::System),
+                "HighQoS reverted"
+            );
             let kept = promote_current(ThreadClass::Interactive).expect("granted");
             kept.keep_for_thread();
             assert_eq!(win::thread_priority(), Some(1), "a kept grant stays");

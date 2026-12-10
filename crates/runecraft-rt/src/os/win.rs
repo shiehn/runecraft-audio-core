@@ -14,8 +14,11 @@
 //!   macOS (the arena's soft cap), never this module's.
 //!
 //! **A thread's role.** A deadline is MMCSS's "Pro Audio" task at `AVRT_PRIORITY_CRITICAL` (no privilege needed:
-//! measured from a medium-integrity token, thread priority 0 -> 18 -> 0 across the grant and its revert); the classes
-//! are thread priorities (interactive above normal, user-initiated normal, utility below normal with EcoQoS). Every
+//! measured from a medium-integrity token, thread priority 0 -> 18 -> 0 across the grant and its revert), with the
+//! thread opted out of execution-speed power throttling ("HighQoS"): MMCSS alone leaves that to the power plan, and a
+//! throttled deadline thread comes back from each idle period slower (measured: a block's p99 render time 333 us with
+//! MMCSS alone, 261 us with HighQoS too). The classes are thread priorities (interactive above normal, user-initiated
+//! normal, utility below normal with EcoQoS). Every
 //! grant is undone by [`Revert`]'s drop, on the thread that took it: MMCSS's revert is per thread, and the priority
 //! calls name the calling thread, so the grant is neither `Send` nor `Sync`.
 //!
@@ -417,8 +420,11 @@ const PRO_AUDIO: [u16; 10] = wide(b"Pro Audio\0");
 #[derive(Debug, PartialEq, Eq)]
 enum Undo {
     Nothing,
-    /// The MMCSS handle `AvSetMmThreadCharacteristicsW` returned.
-    Mmcss(usize),
+    /// The MMCSS handle `AvSetMmThreadCharacteristicsW` returned, and whether HighQoS was set.
+    Mmcss {
+        handle: usize,
+        high: bool,
+    },
     /// The priority before the grant, and whether EcoQoS was set.
     Priority {
         before: i32,
@@ -449,12 +455,16 @@ impl Drop for Revert {
         match self.undo {
             Undo::Nothing => {}
             // SAFETY: the handle this thread's grant returned, reverted once, on this thread (`Revert` is !Send).
-            Undo::Mmcss(h) => unsafe {
-                AvRevertMmThreadCharacteristics(h as HANDLE);
-            },
+            Undo::Mmcss { handle, high } => {
+                // SAFETY: as above.
+                unsafe { AvRevertMmThreadCharacteristics(handle as HANDLE) };
+                if high {
+                    let _ = set_throttle(Throttle::System);
+                }
+            }
             Undo::Priority { before, eco } => {
                 if eco {
-                    let _ = set_eco_qos(false);
+                    let _ = set_throttle(Throttle::System);
                 }
                 // SAFETY: the calling thread's pseudo-handle; a plain value (the priority it had).
                 unsafe { SetThreadPriority(GetCurrentThread(), before) };
@@ -463,20 +473,31 @@ impl Drop for Revert {
     }
 }
 
-/// EcoQoS on the calling thread (`ThreadPowerThrottling`, execution speed) on, or back to the system's choice.
-fn set_eco_qos(on: bool) -> bool {
+/// A thread's execution-speed power throttling (`ThreadPowerThrottling`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Throttle {
+    /// The system decides (the power plan's heuristics): the state of a new thread.
+    System,
+    /// Throttled (EcoQoS): efficiency over speed.
+    Eco,
+    /// Never throttled (HighQoS).
+    High,
+}
+
+/// Sets the calling thread's execution-speed throttling.
+fn set_throttle(t: Throttle) -> bool {
+    let (control, state) = match t {
+        Throttle::System => (0, 0),
+        Throttle::Eco => (
+            THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+            THREAD_POWER_THROTTLING_EXECUTION_SPEED,
+        ),
+        Throttle::High => (THREAD_POWER_THROTTLING_EXECUTION_SPEED, 0),
+    };
     let state = THREAD_POWER_THROTTLING_STATE {
         Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
-        ControlMask: if on {
-            THREAD_POWER_THROTTLING_EXECUTION_SPEED
-        } else {
-            0
-        },
-        StateMask: if on {
-            THREAD_POWER_THROTTLING_EXECUTION_SPEED
-        } else {
-            0
-        },
+        ControlMask: control,
+        StateMask: state,
     };
     // SAFETY: the calling thread's pseudo-handle; `state` is a live struct of the class's type, passed with its size.
     unsafe {
@@ -487,6 +508,33 @@ fn set_eco_qos(on: bool) -> bool {
             std::mem::size_of::<THREAD_POWER_THROTTLING_STATE>() as u32,
         ) != 0
     }
+}
+
+/// The calling thread's execution-speed throttling, as `GetThreadInformation` reads it back (the role test's check).
+#[cfg(test)]
+pub(super) fn thread_throttle() -> Option<Throttle> {
+    use windows_sys::Win32::System::Threading::GetThreadInformation;
+    let mut state = THREAD_POWER_THROTTLING_STATE {
+        Version: THREAD_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: 0,
+        StateMask: 0,
+    };
+    // SAFETY: the calling thread's pseudo-handle; `state` is a live, writable struct of the class's type, passed with
+    // its size.
+    let ok = unsafe {
+        GetThreadInformation(
+            GetCurrentThread(),
+            ThreadPowerThrottling,
+            (&mut state as *mut THREAD_POWER_THROTTLING_STATE).cast(),
+            std::mem::size_of::<THREAD_POWER_THROTTLING_STATE>() as u32,
+        ) != 0
+    };
+    let speed = THREAD_POWER_THROTTLING_EXECUTION_SPEED;
+    ok.then_some(match (state.ControlMask & speed, state.StateMask & speed) {
+        (0, _) => Throttle::System,
+        (_, 0) => Throttle::High,
+        _ => Throttle::Eco,
+    })
 }
 
 /// The calling thread's priority (`GetThreadPriority`).
@@ -505,7 +553,7 @@ fn with_priority(priority: i32, eco: bool, got: Granted) -> Result<(Granted, Rev
     let mut revert = Revert::new(Undo::Priority { before, eco: false });
     // EcoQoS is a refinement of the class, never its condition: if the system refuses it (an older Windows), the
     // priority grant stands without it.
-    if eco && set_eco_qos(true) {
+    if eco && set_throttle(Throttle::Eco) {
         revert.undo = Undo::Priority { before, eco: true };
     }
     Ok((got, revert))
@@ -530,11 +578,23 @@ pub(super) fn promote(class: ThreadClass) -> Result<(Granted, Revert), Option<i3
             if h.is_null() {
                 return Err(Some(last_error()));
             }
-            let revert = Revert::new(Undo::Mmcss(h as usize));
+            let mut revert = Revert::new(Undo::Mmcss {
+                handle: h as usize,
+                high: false,
+            });
             // SAFETY: the handle just returned, live until the revert.
             if unsafe { AvSetMmThreadPriority(h, AVRT_PRIORITY_CRITICAL) } == 0 {
                 // The revert's drop undoes the task.
                 return Err(Some(last_error()));
+            }
+            // HighQoS: never throttled while the role is held. A system without the call (before Windows 10 1709)
+            // keeps the role without it. `--cfg mutant_deadline_throttled` (never in a normal build) skips the call;
+            // the_windows_role_api_grants_reverts_and_refuses fails.
+            if !cfg!(mutant_deadline_throttled) && set_throttle(Throttle::High) {
+                revert.undo = Undo::Mmcss {
+                    handle: h as usize,
+                    high: true,
+                };
             }
             Ok((Granted::Deadline, revert))
         }
