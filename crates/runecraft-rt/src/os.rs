@@ -8,7 +8,7 @@
 //! length is passed with it; nothing returned to the caller borrows C memory (strings are copied out before the call's
 //! buffer goes away); no function retains a pointer after it returns.
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use crate::clock::ns_to_ticks;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -70,7 +70,7 @@ pub fn minor_faults() -> u64 {
 /// Physical memory in bytes (macOS `hw.memsize`; elsewhere `_SC_PHYS_PAGES` × page size). The audio engine's wired
 /// budget is `min(1 GiB, this / 16)`. None when the query fails.
 pub fn physical_memory() -> Option<u64> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         let mut v: u64 = 0;
         let mut len = std::mem::size_of::<u64>();
@@ -112,7 +112,7 @@ pub fn physical_memory() -> Option<u64> {
 /// normal; None on a kernel without it. Always None on Windows (it offers only a low / high notification, not these
 /// levels).
 pub fn memory_pressure_level() -> Option<u32> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         let mut v: libc::c_int = 0;
         let mut len = std::mem::size_of::<libc::c_int>();
@@ -185,6 +185,10 @@ pub fn process_memory() -> Option<ProcessMemory> {
             wired: ri.ri_wired_size,
         })
     }
+    #[cfg(target_os = "ios")]
+    {
+        None
+    }
     #[cfg(target_os = "linux")]
     {
         let resident = linux::resident_bytes("/proc/self/statm", page_size() as u64)?;
@@ -239,6 +243,11 @@ pub fn process_memory_of(pid: u32) -> Option<ProcessMemory> {
             wired: ri.ri_wired_size,
         })
     }
+    #[cfg(target_os = "ios")]
+    {
+        let _ = pid;
+        None
+    }
     #[cfg(target_os = "linux")]
     {
         let resident = linux::resident_bytes(&linux::statm_path(pid)?, page_size() as u64)?;
@@ -265,7 +274,7 @@ pub fn process_memory_of(pid: u32) -> Option<ProcessMemory> {
 /// `MemAvailable` (the kernel's estimate of what it can give without swapping: free plus reclaimable). Windows:
 /// `GlobalMemoryStatusEx.ullAvailPhys` (the free, zeroed and standby lists).
 pub fn available_memory() -> Option<u64> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         unsafe extern "C" {
             static mach_task_self_: libc::mach_port_t;
@@ -1068,7 +1077,7 @@ pub unsafe fn wire_range(addr: *const u8, len: usize) -> Result<WiredRange, Lock
 /// guard page and the stack-overflow guarantee region are never named); a Windows stack is committed lazily, so
 /// [`wire_stack_top`] and [`stack_high_water`] commit the pages they name first, from the top down.
 pub fn stack_bounds() -> Option<(usize, usize)> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         // SAFETY: pthread_self is the calling thread, alive for the call; both calls only read its pthread struct.
         let (top, size) = unsafe {
@@ -1215,7 +1224,7 @@ pub fn set_memlock_soft_limit(bytes: u64) -> bool {
 /// The kernel's wire limits (macOS): `vm.user_wire_limit` (per process) and
 /// `vm.global_user_wire_limit` (all user wiring), in bytes. None for a sysctl that fails, and on other targets.
 pub fn user_wire_limits() -> (Option<u64>, Option<u64>) {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         (
             sysctl_uint(c"vm.user_wire_limit"),
@@ -1229,7 +1238,7 @@ pub fn user_wire_limits() -> (Option<u64>, Option<u64>) {
 }
 
 /// An unsigned sysctl of 4 or 8 bytes, by name.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 fn sysctl_uint(name: &std::ffi::CStr) -> Option<u64> {
     let mut v: u64 = 0;
     let mut len = std::mem::size_of::<u64>();
@@ -1283,7 +1292,7 @@ impl ImageSegment {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 unsafe extern "C" {
     /// `<mach/mach_init.h>`: the task's own port name, set before main and never changed (as `bridge.rs` reads it).
     static mach_task_self_: libc::mach_port_t;
@@ -1308,7 +1317,7 @@ unsafe extern "C" {
 /// The main executable's `__TEXT`, `__DATA_CONST` and `__DATA` segments (those it has). Empty on other targets (on
 /// Windows the PE sections are the counterpart, not read yet).
 pub fn image_segments() -> Vec<ImageSegment> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         // SAFETY: image 0 is the main executable, mapped for the process's life (section contract).
         let mh = unsafe { _dyld_get_image_header(0) };
@@ -1445,7 +1454,7 @@ pub struct VmRegionInfo {
     pub ref_count: u32,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 #[repr(C, packed(4))]
 #[derive(Clone, Copy, Default)]
 struct BasicInfo64 {
@@ -1459,7 +1468,7 @@ struct BasicInfo64 {
     user_wired_count: u16,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 #[repr(C, packed(4))]
 #[derive(Clone, Copy, Default)]
 struct ExtendedInfo {
@@ -1478,7 +1487,7 @@ struct ExtendedInfo {
 
 /// The VM map entry at or after `addr` in this task (None when the call fails, and on other targets).
 pub fn vm_region_info(addr: usize) -> Option<VmRegionInfo> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         const VM_REGION_BASIC_INFO_64: libc::c_int = 9;
         const VM_REGION_EXTENDED_INFO: libc::c_int = 13;
@@ -1737,7 +1746,7 @@ fn raise_soft_limit(resource: RlimitResource, ceiling: u64) -> Option<NofileRais
 /// A scheduling hint, never a realtime class. False when refused, and always on other targets (on Windows a class is
 /// a grant that must be reverted: [`promote_current`]).
 pub fn set_thread_qos_user_initiated() -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         // SAFETY: applies to the calling thread only; no pointers.
         unsafe {
@@ -1754,7 +1763,7 @@ pub fn set_thread_qos_user_initiated() -> bool {
 /// stream rings). A scheduling hint, never a realtime class: a starved stream thread shows as stream underruns, never
 /// as an xrun. False when refused, and always on other targets.
 pub fn set_thread_qos_user_interactive() -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         // SAFETY: applies to the calling thread only; no pointers.
         unsafe {
@@ -1773,7 +1782,7 @@ pub fn set_thread_qos_user_interactive() -> bool {
 /// to the calling thread only: another thread, the caller's spawner included, keeps its class. `Err` carries the
 /// errno `pthread_set_qos_class_self_np` returned; on other targets it is always `Unsupported`.
 pub fn set_thread_qos_utility() -> std::io::Result<()> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         // SAFETY: applies to the calling thread only; no pointers. The call returns 0 or an errno value, read as such.
         let rc =
@@ -1829,7 +1838,7 @@ impl QosClass {
 /// [`set_thread_qos_user_interactive`] and [`set_thread_qos_user_initiated`] set. None when the call fails, and always
 /// on other targets.
 pub fn thread_qos_class() -> Option<QosClass> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         let mut raw = std::mem::MaybeUninit::<u32>::uninit();
         let mut rel: libc::c_int = 0;
@@ -1864,7 +1873,7 @@ pub fn thread_qos_class() -> Option<QosClass> {
 /// the process that then runs that long without blocking gets `SIGXCPU`, which kills the whole process by default.
 /// Always false on Windows (its deadline, MMCSS, must be reverted: [`promote_current`]).
 pub fn set_time_constraint(period: Duration, computation: Duration, constraint: Duration) -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         let t = |d: Duration| ns_to_ticks(d.as_nanos() as u64).min(u32::MAX as u64) as u32;
         let mut p = libc::thread_time_constraint_policy {
@@ -2216,7 +2225,7 @@ mod tests {
     /// reads afterwards can only come from the setter, whatever class a new thread starts in.
     /// The role API reports what today's calls report: on macOS each QoS class is granted and reads back, and a
     /// time constraint whose computation exceeds its constraint is refused by the kernel and denied here.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     #[test]
     fn the_role_api_reports_what_the_calls_report() {
         std::thread::spawn(|| {
@@ -2434,7 +2443,7 @@ mod tests {
         .unwrap();
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     #[test]
     fn qos_utility_moves_only_the_calling_thread() {
         let caller = std::thread::spawn(|| {
