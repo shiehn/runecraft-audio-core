@@ -14,6 +14,7 @@
 
 pub mod fpu;
 pub mod handoff;
+pub mod meter;
 #[doc(hidden)]
 pub mod prefault;
 pub mod rt_lock;
