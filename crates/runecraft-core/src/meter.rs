@@ -128,4 +128,58 @@ mod tests {
         assert!((first.peak - 0.5).abs() < 1e-6);
         assert!((first.rms - 0.25).abs() < 1e-6);
     }
+
+    #[test]
+    fn meter_snapshot_ring_concurrent_wraparound_never_tears_fields() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let ring = Arc::new(MeterSnapshotRing::new(8));
+        let done = Arc::new(AtomicBool::new(false));
+        let prod_ring = Arc::clone(&ring);
+        let prod_done = Arc::clone(&done);
+
+        let producer = std::thread::spawn(move || {
+            for i in 1..=10_000u64 {
+                let expected_peak = (i % 100) as f32 * 0.01;
+                let expected_rms = expected_peak * 0.5;
+                let _ = prod_ring.push(MeterSnapshot {
+                    frame: i,
+                    peak: expected_peak,
+                    rms: expected_rms,
+                });
+            }
+            prod_done.store(true, Ordering::Release);
+        });
+
+        let mut prev_frame = 0u64;
+        let mut read_count = 0u64;
+        loop {
+            if let Some(snap) = ring.pop() {
+                assert!(snap.frame > prev_frame, "frame must be strictly monotonic");
+                prev_frame = snap.frame;
+                let expected_peak = (snap.frame % 100) as f32 * 0.01;
+                let expected_rms = expected_peak * 0.5;
+                assert_eq!(
+                    snap.peak.to_bits(),
+                    expected_peak.to_bits(),
+                    "torn peak on frame {}",
+                    snap.frame
+                );
+                assert_eq!(
+                    snap.rms.to_bits(),
+                    expected_rms.to_bits(),
+                    "torn rms on frame {}",
+                    snap.frame
+                );
+                read_count += 1;
+            } else if done.load(Ordering::Acquire) {
+                break;
+            } else {
+                std::thread::yield_now();
+            }
+        }
+        producer.join().unwrap();
+        assert_eq!(read_count + ring.dropped(), 10_000);
+    }
 }
